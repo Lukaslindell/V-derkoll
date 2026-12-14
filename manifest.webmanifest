@@ -1,0 +1,17 @@
+{
+  "name": "Väderkoll",
+  "short_name": "Väderkoll",
+  "description": "Sex vädermodeller vägda till en prognos, anpassad efter vad du ska göra.",
+  "lang": "sv",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EEF2F3",
+  "theme_color": "#1F3A44",
+  "icons": [
+    { "src": "ikoner/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikoner/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikoner/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
