@@ -26,7 +26,8 @@ self.addEventListener("fetch", e => {
     e.respondWith((async () => {
       const cache = await caches.open(VERSION);
       const sparad = await cache.match(req, { ignoreSearch: true }) || (req.mode === "navigate" ? await cache.match("index.html") : null);
-      const natet = fetch(req).then(svar => {
+      // no-cache: fråga alltid GitHub om det finns en nyare version, så att ändringar syns snabbt
+      const natet = fetch(req.url, { cache: "no-cache" }).then(svar => {
         if (svar.ok) cache.put(req, svar.clone());
         return svar;
       }).catch(() => null);
