@@ -26,6 +26,23 @@ const { chromium } = require("playwright"); const { rutter, rapport, BAS } = req
   krav(await p.locator(".mk-rad").count() === 2, "platserna på kartan sparades inte");
   await p.reload(); await p.waitForSelector("#stampel"); await p.click("#flik-karta"); await p.waitForTimeout(300);
   krav(await p.locator(".mk-rad").count() === 2, "platserna försvann efter omstart");
+  // Bild på en plats
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P4z8DAwMDAxMDAwMDAAAANBQEBc8bnkgAAAABJRU5ErkJggg==", "base64");
+  await p.locator("#mk-lista [data-mk-andra]").first().click();
+  await p.setInputFiles("#mk-bild-in", { name: "test.png", mimeType: "image/png", buffer: PNG });
+  await p.waitForFunction(() => document.querySelector("#mk-form .bilder img")?.src.startsWith("blob:"), null, { timeout: 10000 }).catch(() => problem.push("bilden sparades inte"));
+  await p.click("[data-mk-spara]");
+  // Dela en plats och öppna länken som en kompis
+  await p.locator("#mk-lista [data-mk-dela]").first().click(); await p.waitForTimeout(300);
+  const delad = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+  const lank = delad.slice(delad.indexOf("http")).replace(/^https?:\/\/[^/]+\/[^#]*/, BAS);
+  krav(lank.includes("#plats="), "delningslänken saknas");
+  const kompis = await b.newContext({ viewport: { width: 390, height: 1200 }, serviceWorkers: "block" }); await rutter(kompis);
+  const k = await kompis.newPage(); await k.goto(lank);
+  await k.waitForSelector(".delad", { timeout: 15000 }).catch(() => problem.push("den delade platsen öppnades inte hos kompisen"));
+  await k.click("[data-mk-delad-spara]").catch(() => {});
+  krav(await k.locator(".mk-rad").count() === 1, "kompisen kunde inte spara den delade platsen");
+  await kompis.close();
   if (fel.length) problem.push("JS-fel: " + fel.join(" | "));
   await ctx.close();
   // Offline: sparad prognos och service worker

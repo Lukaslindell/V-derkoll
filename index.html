@@ -260,6 +260,21 @@ button { font: inherit; color: inherit; }
 .popup-knappar button { border: 0; background: transparent; color: #1F5FD1; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; font-size: 14px; }
 .backup summary { cursor: pointer; font-weight: 600; }
 .backup textarea { min-height: 100px; font-size: 13px; }
+.bilder { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin-top: 6px; }
+.bilder figure { margin: 0; position: relative; }
+.bilder img, .rad-bilder img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; background: var(--linje); cursor: pointer; }
+.bilder figure button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; font-size: 14px; }
+.rad-bilder { display: flex; gap: 6px; margin-top: 6px; }
+.rad-bilder img { width: 56px; height: 56px; }
+.popup-bilder { display: flex; gap: 6px; margin-top: 6px; }
+.popup-bilder img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+.fil-knapp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--fg); border-radius: 999px; padding: 9px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.fil-knapp input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.storbild { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.storbild img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+.storbild button { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); color: #fff; font-size: 20px; cursor: pointer; }
+.delad { border: 2px dashed var(--regn); }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -348,8 +363,16 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
     <div class="mk-hjalp" id="mk-hjalp" role="status"></div>
     <div id="mk-karta"></div>
     <div id="mk-status"></div>
+    <div id="mk-delad"></div>
     <div id="mk-form"></div>
     <div id="mk-lista"></div>
+    <details class="kort backup">
+      <summary>Har du fått en plats av en kompis?</summary>
+      <p style="margin:10px 0 0;font-size:15px">Öppnar du en delad länk i Safari hamnar den i Safari, inte i hemskärmsappen. Kopiera länken och klistra in den här i stället.</p>
+      <textarea id="mk-lank-in" placeholder="Klistra in länken här" style="min-height:70px"></textarea>
+      <div class="karta-verktyg" style="margin-top:8px"><button class="knapp2" data-mk-lank-in>Öppna platsen</button></div>
+      <div id="mk-lank-status" class="liten" style="margin-top:8px"></div>
+    </details>
     <details class="kort backup">
       <summary>Säkerhetskopiera dina data</summary>
       <p style="margin:10px 0 0;font-size:15px">Allt i appen sparas bara i den här telefonen. Kopiera en säkerhetskopia och spara den, t.ex. i Anteckningar eller som ett mejl till dig själv, så kan du få tillbaka allt i en ny telefon.</p>
@@ -465,6 +488,7 @@ const IK = {
   lank: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   varning: '<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3zM12 9v4M12 17h.01"/>',
   mane: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  kamera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   stjarna: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
 };
 const ikon = (n, kl = "ik") => `<svg class="${kl}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IK[n]}</svg>`;
@@ -1303,6 +1327,117 @@ async function dela() {
   $("dela-text").select();
 }
 
+// ---------- Bilder (sparas i telefonens databas, inte i localStorage som är för liten) ----------
+const bildDb = {
+  db: null,
+  oppna() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((ok, fel) => {
+      const r = indexedDB.open("vaderkoll", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("bilder");
+      r.onsuccess = () => { this.db = r.result; ok(this.db); };
+      r.onerror = () => fel(r.error);
+    });
+  },
+  async gor(lage, fn) {
+    const db = await this.oppna();
+    return new Promise((ok, fel) => { const tx = db.transaction("bilder", lage); const req = fn(tx.objectStore("bilder")); tx.oncomplete = () => ok(req?.result); tx.onerror = () => fel(tx.error); tx.onabort = () => fel(tx.error); });
+  },
+  put(id, blob) { return this.gor("readwrite", s => s.put(blob, id)); },
+  get(id) { return this.gor("readonly", s => s.get(id)); },
+  del(id) { bildUrl.delete(id); return this.gor("readwrite", s => s.delete(id)); },
+};
+const bildUrl = new Map();
+async function fyllBilder(rot) {
+  if (!rot) return;
+  for (const img of rot.querySelectorAll("img[data-bild]")) {
+    const id = img.dataset.bild;
+    try {
+      if (!bildUrl.has(id)) { const blob = await bildDb.get(id); if (!blob) continue; bildUrl.set(id, URL.createObjectURL(blob)); }
+      img.src = bildUrl.get(id);
+    } catch (e) { /* bilden finns inte kvar */ }
+  }
+}
+async function forminska(fil) {
+  let kalla;
+  try { kalla = await createImageBitmap(fil); }
+  catch (e) {
+    kalla = await new Promise((ok, fel) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fel(new Error("bild")); i.src = URL.createObjectURL(fil); });
+  }
+  const max = 1600, sk = Math.min(1, max / Math.max(kalla.width, kalla.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(kalla.width * sk); c.height = Math.round(kalla.height * sk);
+  c.getContext("2d").drawImage(kalla, 0, 0, c.width, c.height);
+  return new Promise((ok, fel) => c.toBlob(b => (b ? ok(b) : fel(new Error("bild"))), "image/jpeg", 0.82));
+}
+function visaStorBild(id) {
+  const url = bildUrl.get(id);
+  if (!url) return;
+  const d = document.createElement("div");
+  d.className = "storbild"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Bild");
+  d.innerHTML = `<img alt="Bild på platsen"><button aria-label="Stäng">✕</button>`;
+  d.querySelector("img").src = url;
+  d.addEventListener("click", () => d.remove());
+  document.body.appendChild(d);
+  d.querySelector("button").focus();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelector(".storbild")?.remove(); });
+
+// Delade platser skickas i länken, som komprimerad text efter #plats=
+const b64 = { in: s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+  ut: s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))) };
+const rund = q => [+q[0].toFixed(5), +q[1].toFixed(5)];
+function mkLank(m) {
+  const data = { t: m.typ, n: m.namn, a: m.anteckning || "", ...(m.punkt ? { p: rund(m.punkt) } : { o: m.omrade.map(rund) }) };
+  const bas = location.protocol === "https:" ? location.origin + location.pathname : "https://lukaslindell.github.io/V-derkoll/";
+  return `${bas}#plats=${b64.in(JSON.stringify(data))}`;
+}
+function lasDeladPlats(text) {
+  const i = String(text).indexOf("#plats=");
+  if (i < 0) return null;
+  try {
+    const d = JSON.parse(b64.ut(String(text).slice(i + 7).trim()));
+    const okQ = q => Array.isArray(q) && q.length === 2 && q.every(arTal) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180;
+    if (!MK_TYPER[d.t] || typeof d.n !== "string" || !d.n.trim()) return null;
+    const m = { typ: d.t, namn: d.n.slice(0, 100), anteckning: typeof d.a === "string" ? d.a.slice(0, 2000) : "" };
+    if (okQ(d.p)) m.punkt = d.p;
+    else if (Array.isArray(d.o) && d.o.length >= 3 && d.o.length <= 300 && d.o.every(okQ)) m.omrade = d.o;
+    else return null;
+    return m;
+  } catch (e) { return null; }
+}
+async function mkDela(id) {
+  const m = hamtaMk().find(x => x.id === id);
+  if (!m) return;
+  const url = mkLank(m), typNamn = (MK_TYPER[m.typ] || MK_TYPER.annat)[0];
+  const text = `${typNamn}: ${m.namn}${m.anteckning ? `\n${m.anteckning}` : ""}\nÖppna i Väderkoll:`;
+  if (navigator.share) { try { await navigator.share({ title: m.namn, text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); visaToast("Länken är kopierad. Klistra in den i ett meddelande."); }
+  catch (e) { visaToast("Det gick inte att dela härifrån."); }
+}
+function visaDelad(m) {
+  mk.inkommande = m;
+  const [typNamn] = MK_TYPER[m.typ] || MK_TYPER.annat;
+  $("mk-delad").innerHTML = `<div class="kort delad">
+    <div class="kortrubrik">${ikon("berg")} Delad plats</div>
+    <p style="margin:8px 0 0;font-size:17px;font-weight:600">${esc(m.namn)}</p>
+    <div class="liten dim">${esc(typNamn)}${m.omrade ? ", område" : ""}</div>
+    ${m.anteckning ? `<div class="anteckning" style="white-space:pre-wrap;margin-top:6px">${esc(m.anteckning)}</div>` : ""}
+    <div class="karta-verktyg" style="margin-top:12px"><button class="knapp2 fylld" data-mk-delad-spara>Spara i mina platser</button><button class="knapp2" data-mk-delad-nej>Nej tack</button></div>
+  </div>`;
+  if (mk.karta) {
+    if (mk.deladLager) mk.karta.removeLayer(mk.deladLager);
+    mk.deladLager = m.punkt ? L.circleMarker(m.punkt, { radius: 10, color: "#2F5D80", weight: 3, dashArray: "4 3", fillOpacity: 0.3 }) : L.polygon(m.omrade, { color: "#2F5D80", weight: 3, dashArray: "6 4", fillOpacity: 0.15 });
+    mk.deladLager.addTo(mk.karta);
+    m.punkt ? mk.karta.setView(m.punkt, 13) : mk.karta.fitBounds(mk.deladLager.getBounds().pad(0.3));
+  }
+}
+function stangDelad() {
+  mk.inkommande = null; $("mk-delad").innerHTML = "";
+  if (mk.karta && mk.deladLager) { mk.karta.removeLayer(mk.deladLager); mk.deladLager = null; }
+}
+function nyttForm(geo) { return { id: "m" + Date.now(), ny: true, typ: "skoter", namn: "", anteckning: "", ...geo, bilder: [], nyaBilder: [], taBort: [] }; }
+
 // ---------- Mina platser på kartan ----------
 const MK_TYPER = { skoter: ["Skoterområde", "#2F7D5B", "Snöskoter"], bat: ["Båtplats", "#2F5D80", "Båttur"], fiske: ["Fiskeställe", "#8A5A9E", "Fiske"],
   wake: ["Wakeboard", "#C9962A", "Wakeboard"], skidor: ["Skidåkning", "#4E8FA8", "Skidor"], annat: ["Annat", "#6B7A80", null] };
@@ -1327,7 +1462,7 @@ function mkRitaTemp() {
       mk.rita.length >= 3 ? L.polygon(mk.rita, { color: "#C9962A", weight: 2, dashArray: "6 4", fillOpacity: 0.15 }) : L.polyline(mk.rita, { color: "#C9962A", weight: 2, dashArray: "6 4" }),
       ...mk.rita.map(q => L.circleMarker(q, { radius: 5, color: "#C9962A", fillColor: "#fff", fillOpacity: 1, weight: 2 })),
     ]).addTo(mk.karta);
-  } else if (mk.form && mk.form.punkt && mk.form.id === null) {
+  } else if (mk.form && mk.form.punkt && mk.form.ny) {
     mk.temp = L.circleMarker(mk.form.punkt, { radius: 9, color: "#fff", weight: 2, fillColor: MK_TYPER[mk.form.typ][1], fillOpacity: 1 }).addTo(mk.karta);
   }
 }
@@ -1335,7 +1470,8 @@ function mkRitaTemp() {
 function mkPopup(m) {
   const [typNamn] = MK_TYPER[m.typ] || MK_TYPER.annat;
   return `<b>${esc(m.namn)}</b><br><span style="color:#6B7A80">${esc(typNamn)}</span>${m.anteckning ? `<div style="margin-top:6px;white-space:pre-wrap">${esc(m.anteckning)}</div>` : ""}
-    <div class="popup-knappar"><button data-mk-vader="${esc(m.id)}">Visa vädret här</button><button data-mk-andra="${esc(m.id)}">Ändra</button></div>`;
+    ${(m.bilder || []).length ? `<div class="popup-bilder">${m.bilder.slice(0, 3).map(b => `<img data-bild="${esc(b)}" alt="Bild på platsen">`).join("")}</div>` : ""}
+    <div class="popup-knappar"><button data-mk-vader="${esc(m.id)}">Visa vädret här</button><button data-mk-dela="${esc(m.id)}">Dela</button><button data-mk-andra="${esc(m.id)}">Ändra</button></div>`;
 }
 
 function mkRitaAlla() {
@@ -1358,27 +1494,35 @@ function mkRitaAlla() {
       return `<div class="mk-rad"><span class="mk-prick" style="background:${farg}"></span><div class="namn">
         <b>${esc(m.namn)}</b><span class="liten dim">${esc(typNamn)}${m.omrade ? ", område" : ""}</span>
         ${m.anteckning ? `<div class="anteckning">${esc(m.anteckning)}</div>` : ""}
-        <div class="mk-knappar"><button class="lnk" style="padding:0" data-mk-visa="${esc(m.id)}">Visa på kartan</button><button class="lnk" style="padding:0" data-mk-vader="${esc(m.id)}">Visa vädret här</button><button class="lnk" style="padding:0" data-mk-andra="${esc(m.id)}">Ändra</button></div>
+        ${(m.bilder || []).length ? `<div class="rad-bilder">${m.bilder.slice(0, 4).map(b => `<img data-bild="${esc(b)}" alt="Bild på platsen">`).join("")}</div>` : ""}
+        <div class="mk-knappar"><button class="lnk" style="padding:0" data-mk-visa="${esc(m.id)}">Visa på kartan</button><button class="lnk" style="padding:0" data-mk-vader="${esc(m.id)}">Visa vädret här</button><button class="lnk" style="padding:0" data-mk-dela="${esc(m.id)}">Dela</button><button class="lnk" style="padding:0" data-mk-andra="${esc(m.id)}">Ändra</button></div>
       </div></div>`;
     }).join("")}</div>`;
+  fyllBilder($("mk-lista"));
 }
 
 function mkRitaForm() {
   const f = mk.form;
   if (!f) { $("mk-form").innerHTML = ""; return; }
   $("mk-form").innerHTML = `<div class="kort mk-form">
-    <div class="kortrubrik">${f.id === null ? (f.omrade ? "Nytt område" : "Ny punkt") : "Ändra"}</div>
+    <div class="kortrubrik">${f.ny ? (f.omrade ? "Nytt område" : "Ny punkt") : "Ändra"}</div>
     <label for="mk-typ">Typ<select id="mk-typ">${Object.entries(MK_TYPER).map(([k, [n]]) => `<option value="${k}" ${k === f.typ ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
     <label for="mk-namn">Namn<input id="mk-namn" value="${esc(f.namn)}" placeholder="t.ex. Myren bakom kraftledningen" autocomplete="off"></label>
+    <div><span class="etikett">Bilder</span>
+      <div class="bilder">${f.bilder.map(b => `<figure><img data-bild="${esc(b)}" alt="Bild på platsen"><button type="button" data-mk-bild-bort="${esc(b)}" aria-label="Ta bort bilden">✕</button></figure>`).join("")}</div>
+      <label class="fil-knapp" style="margin-top:8px">${ikon("kamera")} Lägg till bild<input type="file" id="mk-bild-in" accept="image/*" multiple></label>
+      <div class="liten dim" id="mk-bild-status" style="margin-top:4px"></div>
+    </div>
     <label for="mk-ant">Anteckning (valfritt)<textarea id="mk-ant" placeholder="t.ex. bäst efter nysnö i nordväst, se upp för bäcken i södra kanten">${esc(f.anteckning)}</textarea></label>
     <div class="karta-verktyg">
       <button class="knapp2 fylld" data-mk-spara>Spara</button>
       <button class="knapp2" data-mk-avbryt>Avbryt</button>
-      ${f.id !== null ? `<button class="lnk" data-mk-ta-bort style="margin-left:auto">${f.bekrafta ? "Ja, ta bort för gott" : "Ta bort"}</button>` : ""}
+      ${!f.ny ? `<button class="lnk" data-mk-ta-bort style="margin-left:auto">${f.bekrafta ? "Ja, ta bort för gott" : "Ta bort"}</button>` : ""}
     </div>
     <div class="liten" id="mk-fel" style="color:var(--fara)"></div>
   </div>`;
   mkRitaTemp();
+  fyllBilder($("mk-form"));
 }
 
 async function mkOppna() {
@@ -1395,13 +1539,14 @@ async function mkOppna() {
   L.control.layers({ Karta: osm, "Terräng": topo }, null, { collapsed: false }).addTo(mk.karta);
   mk.karta.on("baselayerchange", e => lagra.set("vk-kartlager", e.name));
   mk.lager = L.featureGroup().addTo(mk.karta);
-  mk.karta.on("popupopen", e => { const el = e.popup.getElement(); if (el && !el.dataset.lyssnar) { el.dataset.lyssnar = "1"; el.addEventListener("click", mkKlick); } });
+  mk.karta.on("popupopen", e => { const el = e.popup.getElement(); if (el) { fyllBilder(el); if (!el.dataset.lyssnar) { el.dataset.lyssnar = "1"; el.addEventListener("click", mkKlick); } } });
   mk.karta.on("click", e => {
     const q = [+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)];
-    if (mk.lage === "punkt") { mk.lage = null; mk.form = { id: null, typ: "skoter", namn: "", anteckning: "", punkt: q }; mkHjalp(); mkRitaForm(); $("mk-namn")?.focus(); }
+    if (mk.lage === "punkt") { mk.lage = null; mk.form = nyttForm({ punkt: q }); mkHjalp(); mkRitaForm(); $("mk-namn")?.focus(); }
     else if (mk.lage === "omrade") { mk.rita.push(q); mkHjalp(); mkRitaTemp(); }
   });
   mkRitaAlla();
+  if (mk.inkommande) { visaDelad(mk.inkommande); return; }
   const lista = hamtaMk();
   if (lista.length) mk.karta.fitBounds(mk.lager.getBounds().pad(0.2), { maxZoom: 13 });
   else mk.karta.setView(nu?.p ? [nu.p.latitude, nu.p.longitude] : [63.17, 18.57], 11);
@@ -1412,7 +1557,8 @@ function mkSpara() {
   const namn = f.namn.trim();
   if (!namn) { $("mk-fel").textContent = "Skriv ett namn."; return; }
   const lista = hamtaMk();
-  const post = { id: f.id ?? String(Date.now()), typ: f.typ, namn, anteckning: f.anteckning.trim(), ...(f.punkt ? { punkt: f.punkt } : { omrade: f.omrade }), andrad: Date.now() };
+  const post = { id: f.id, typ: f.typ, namn, anteckning: f.anteckning.trim(), ...(f.punkt ? { punkt: f.punkt } : { omrade: f.omrade }), bilder: f.bilder, andrad: Date.now() };
+  f.taBort.forEach(b => bildDb.del(b).catch(() => {}));
   const i = lista.findIndex(m => m.id === post.id);
   if (i >= 0) lista[i] = { ...lista[i], ...post }; else lista.push(post);
   if (!lagra.set("vk-markeringar", lista)) { $("mk-fel").textContent = "Det gick inte att spara i telefonen. Kontrollera att webbplatsdata inte är blockerad."; return; }
@@ -1438,7 +1584,25 @@ $("vy-karta").addEventListener("input", e => {
   if (e.target.id === "mk-namn") mk.form.namn = e.target.value;
   if (e.target.id === "mk-ant") mk.form.anteckning = e.target.value;
 });
-$("vy-karta").addEventListener("change", e => { if (e.target.id === "mk-typ" && mk.form) { mk.form.typ = e.target.value; mkRitaTemp(); } });
+$("vy-karta").addEventListener("change", async e => {
+  if (e.target.id === "mk-typ" && mk.form) { mk.form.typ = e.target.value; mkRitaTemp(); }
+  if (e.target.id === "mk-bild-in" && mk.form) {
+    const filer = [...e.target.files]; const f = mk.form;
+    $("mk-bild-status").textContent = `Sparar ${filer.length === 1 ? "bilden" : filer.length + " bilder"}…`;
+    let fel = 0;
+    for (const fil of filer) {
+      try {
+        const blob = await forminska(fil);
+        const id = `${f.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        await bildDb.put(id, blob);
+        f.bilder.push(id); f.nyaBilder.push(id);
+      } catch (err) { fel++; }
+    }
+    try { await navigator.storage?.persist?.(); } catch (err) { /* inte viktigt */ }
+    if (mk.form === f) { mkRitaForm(); if (fel) $("mk-bild-status").textContent = `${fel === 1 ? "En bild" : fel + " bilder"} gick inte att spara. Prova en annan bild.`; }
+  }
+});
+$("vy-karta").addEventListener("click", e => { const img = e.target.closest("img[data-bild]"); if (img) visaStorBild(img.dataset.bild); });
 $("vy-karta").addEventListener("click", e => mkKlick(e));
 async function mkKlick(e) {
   const t = e.target.closest("button");
@@ -1447,15 +1611,30 @@ async function mkKlick(e) {
   if (d.mkLage) { mk.lage = mk.lage === d.mkLage ? null : d.mkLage; mk.rita = []; mk.form = null; mkRitaForm(); mkHjalp(); mkRitaTemp(); mk.karta?.closePopup(); return; }
   if ("mkAvbrytLage" in d) { mk.lage = null; mk.rita = []; mkHjalp(); mkRitaTemp(); return; }
   if ("mkAngra" in d) { mk.rita.pop(); mkHjalp(); mkRitaTemp(); return; }
-  if ("mkKlar" in d) { const omr = mk.rita; mk.lage = null; mk.rita = []; mk.form = { id: null, typ: "skoter", namn: "", anteckning: "", omrade: omr }; mkHjalp(); mkRitaForm(); $("mk-namn")?.focus(); return; }
+  if ("mkKlar" in d) { const omr = mk.rita; mk.lage = null; mk.rita = []; mk.form = nyttForm({ omrade: omr }); mkHjalp(); mkRitaForm(); $("mk-namn")?.focus(); return; }
   if ("mkSpara" in d) { mkSpara(); return; }
-  if ("mkAvbryt" in d) { mk.form = null; mkRitaForm(); return; }
+  if ("mkAvbryt" in d) { mk.form.nyaBilder.forEach(b => bildDb.del(b).catch(() => {})); mk.form = null; mkRitaForm(); return; }
   if ("mkTaBort" in d) {
     if (!mk.form.bekrafta) { mk.form.bekrafta = true; mkRitaForm(); return; }
+    const borta = hamtaMk().find(m => m.id === mk.form.id);
+    [...(borta?.bilder || []), ...mk.form.nyaBilder].forEach(b => bildDb.del(b).catch(() => {}));
     lagra.set("vk-markeringar", hamtaMk().filter(m => m.id !== mk.form.id)); mk.form = null; mkRitaForm(); mkRitaAlla(); visaToast("Borttaget"); return;
   }
-  if (d.mkAndra) { const m = hamtaMk().find(x => x.id === d.mkAndra); if (m) { mk.karta?.closePopup(); mk.lage = null; mkHjalp(); mk.form = { id: m.id, typ: m.typ, namn: m.namn, anteckning: m.anteckning || "", ...(m.punkt ? { punkt: m.punkt } : { omrade: m.omrade }) }; mkRitaForm(); $("mk-form").scrollIntoView({ behavior: "smooth", block: "nearest" }); } return; }
+  if (d.mkAndra) { const m = hamtaMk().find(x => x.id === d.mkAndra); if (m) { mk.karta?.closePopup(); mk.lage = null; mkHjalp(); mk.form = { id: m.id, ny: false, typ: m.typ, namn: m.namn, anteckning: m.anteckning || "", ...(m.punkt ? { punkt: m.punkt } : { omrade: m.omrade }), bilder: [...(m.bilder || [])], nyaBilder: [], taBort: [] }; mkRitaForm(); $("mk-form").scrollIntoView({ behavior: "smooth", block: "nearest" }); } return; }
   if (d.mkVader) { mkVaderHar(d.mkVader); return; }
+  if (d.mkDela) { mkDela(d.mkDela); return; }
+  if (d.mkBildBort) { const b = d.mkBildBort; mk.form.bilder = mk.form.bilder.filter(x => x !== b); if (mk.form.nyaBilder.includes(b)) { mk.form.nyaBilder = mk.form.nyaBilder.filter(x => x !== b); bildDb.del(b).catch(() => {}); } else mk.form.taBort.push(b); mkRitaForm(); return; }
+  if ("mkDeladSpara" in d && mk.inkommande) {
+    const m = { ...mk.inkommande, id: "m" + Date.now(), bilder: [], andrad: Date.now() };
+    lagra.set("vk-markeringar", [...hamtaMk(), m]); stangDelad(); mkRitaAlla(); visaToast("Sparat i dina platser"); return;
+  }
+  if ("mkDeladNej" in d) { stangDelad(); return; }
+  if ("mkLankIn" in d) {
+    const m = lasDeladPlats($("mk-lank-in").value);
+    if (!m) { $("mk-lank-status").textContent = "Det där ser inte ut som en delad plats från Väderkoll. Klistra in hela länken."; return; }
+    $("mk-lank-in").value = ""; $("mk-lank-status").textContent = "";
+    visaDelad(m); $("mk-delad").scrollIntoView({ behavior: "smooth", block: "nearest" }); return;
+  }
   if (d.mkVisa) { const l = mk.lager2[d.mkVisa]; if (l && mk.karta) { $("mk-karta").scrollIntoView({ behavior: "smooth", block: "center" }); l.getBounds ? mk.karta.fitBounds(l.getBounds().pad(0.3), { maxZoom: 14 }) : mk.karta.setView(l.getLatLng(), 14); l.openPopup(); } return; }
   if ("mkPosition" in d) {
     if (!navigator.geolocation) { visaToast("Telefonen kan inte dela sin position här."); return; }
@@ -2288,6 +2467,11 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.1", datum: "2026-12-15", andringar: [
+    "Dela en plats: knappen Dela på en punkt eller ett område skapar en länk som kompisen öppnar och kan spara i sin egen Väderkoll.",
+    "Bilder på platserna: lägg till foton från kameran eller bildbiblioteket. Tryck på en bild för att se den stor.",
+    "Har du fått en länk i hemskärmsappen? Klistra in den under Har du fått en plats av en kompis.",
+  ] },
   { nr: "2.0", datum: "2026-12-15", andringar: [
     "Ny flik, Karta: lägg ut egna punkter och rita områden, t.ex. bra skoterområden, båtplatser och fiskeställen, med anteckningar.",
     "Byt mellan vanlig karta och terrängkarta, och visa var du är just nu.",
@@ -2418,6 +2602,16 @@ const forstaSparad = lagra.get("vk-platser", [])[0];
 if (forstaSparad) $("plats").value = forstaSparad.namn;
 ritaVal(); sparPlatser.rita(); sparHamnar.rita();
 hamtaPrognos(); // visar sparad prognos direkt och uppdaterar i bakgrunden
+
+// En delad plats i länken öppnar kartan med platsen
+(() => {
+  const m = lasDeladPlats(location.hash);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  mk.inkommande = m;
+  visaFlik("karta");
+  visaDelad(m);
+})();
 
 // Håll "Uppdaterad"-raden aktuell, och hämta nytt när appen öppnas igen efter en stund
 setInterval(() => { const el = $("stampel"); if (el && nu) el.outerHTML = stampelHtml(); }, 60e3);
