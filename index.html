@@ -21,6 +21,7 @@
   --gran: #2F5D50; --boj: #C9962A; --boj-ljus: #E3B23C; --fara: #9B2C2C;
   --morkt: #1F3A44; --morkt-fg: #FFFFFF; --morkt-dim: #A9BCC3; --norr: #7FD8B0;
   --gul-bg: #FFF4D1; --gul-fg: #7A5800; --gron-bg: #E3ECE8; --rod-bg: #F6E0E0;
+  --regn: #2F5D80; --snofarg: #7FA9BC;
   --orange-bg: #FFE3CC; --orange-fg: #8A3E00;
   --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --text: 'Barlow', system-ui, -apple-system, sans-serif;
@@ -31,6 +32,7 @@
   --gran: #6FB39D; --boj: #E3B23C; --boj-ljus: #E3B23C; --fara: #E58A8A;
   --morkt: #0A1519; --morkt-fg: #E4ECEE; --morkt-dim: #93A6AD; --norr: #7FD8B0;
   --gul-bg: #3A3216; --gul-fg: #F1D27A; --gron-bg: #1D3A31; --rod-bg: #3E2222;
+  --regn: #6FA6CC; --snofarg: #B5D3E0;
   --orange-bg: #43291A; --orange-fg: #F4B27A;
   color-scheme: dark; } }
 :root[data-theme="dark"] {
@@ -38,6 +40,7 @@
   --gran: #6FB39D; --boj: #E3B23C; --boj-ljus: #E3B23C; --fara: #E58A8A;
   --morkt: #0A1519; --morkt-fg: #E4ECEE; --morkt-dim: #93A6AD; --norr: #7FD8B0;
   --gul-bg: #3A3216; --gul-fg: #F1D27A; --gron-bg: #1D3A31; --rod-bg: #3E2222;
+  --regn: #6FA6CC; --snofarg: #B5D3E0;
   --orange-bg: #43291A; --orange-fg: #F4B27A;
   color-scheme: dark; }
 
@@ -169,6 +172,27 @@ button { font: inherit; color: inherit; }
 .faktorer { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin-top: 14px; font-size: 15px; }
 .faktorer dt { font-weight: 600; }
 .faktorer dd { margin: 0; }
+.kvart { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 2px; height: 64px; margin-top: 14px; border-bottom: 1px solid var(--linje); }
+.kvart i { display: block; border-radius: 2px 2px 0 0; background: var(--regn); }
+.kvart i.s { background: var(--snofarg); }
+.kvart-tid { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); font-size: 12px; color: var(--dim); margin-top: 4px; }
+.kvart-tid span { grid-column: span 4; }
+.lae-topp { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
+.lae-topp svg { flex: none; width: 96px; height: 96px; }
+.lae-lista { display: flex; flex-direction: column; margin-top: 14px; border-top: 1px solid var(--linje); }
+.lae-rad { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linje); }
+.lae-rad .namn { flex: 1; min-width: 0; }
+.lae-rad .namn b { display: block; }
+.chip-status { flex: none; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
+.lnk { border: 0; background: transparent; color: var(--dim); text-decoration: underline; cursor: pointer; font-size: 14px; padding: 4px; }
+.knapp2 { border: 1px solid var(--fg); background: transparent; color: var(--fg); border-radius: 999px; padding: 9px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.knapp2.fylld { background: var(--fg); color: var(--bg); }
+.lae-form { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--bg); display: flex; flex-direction: column; gap: 12px; }
+.lae-form input { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--linje); border-radius: 10px; background: var(--kort); color: var(--fg); }
+.kompass-val { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 48px); gap: 6px; justify-content: center; }
+.kompass-val button { border: 1px solid var(--linje); background: var(--kort); color: var(--fg); border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 15px; }
+.kompass-val button[aria-pressed="true"] { background: var(--regn); color: #fff; border-color: var(--regn); }
+.kompass-val .mitt { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); text-align: center; line-height: 1.2; }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -430,7 +454,19 @@ function sparLista(nyckel, input, stjarnKnapp, chipBox, onValj) {
 const DAG_VAR = "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,weather_code,snowfall_sum";
 
 // Provar först med allt, sedan med färre värden om tjänsten inte godkänner någon parameter
-const TIM_VAR = "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,snowfall,precipitation";
+const TIM_VAR = "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,snowfall,precipitation";
+
+// Nederbörd i 15-minuterssteg för de närmaste 6 timmarna
+async function hamtaKvart(lat, lon) {
+  const bas = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&forecast_minutely_15=26&past_minutely_15=1`;
+  for (const v of ["precipitation,snowfall,temperature_2m", "precipitation,temperature_2m"]) {
+    try {
+      const d = await hamtaJson(bas + "&minutely_15=" + v, 8000);
+      if (d.minutely_15?.time?.length) return d.minutely_15;
+    } catch (e) { if (e.name === "AbortError" || e instanceof TypeError) return null; }
+  }
+  return null;
+}
 async function hamtaHuvud(lat, lon) {
   const bas = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=3&forecast_days=9`;
   const varianter = [
@@ -657,19 +693,20 @@ async function hamtaPrognos({ tvinga = false } = {}) {
   hamtaVarningar().then(() => { if (id === sokNr && nu) visa(); });
 
   // 2. Är den sparade färsk nog behövs ingen ny hämtning
-  const farsk = sparad && Date.now() - sparad.tid < FARSK_MS && (sparad.huvud.hourly?.snowfall || []).some(arTal) && (!havBehov || sparad.havHamtad) && (!morker || "kp" in sparad);
+  const farsk = sparad && Date.now() - sparad.tid < FARSK_MS && (sparad.huvud.hourly?.wind_direction_10m || []).some(arTal) && (!havBehov || sparad.havHamtad) && (!morker || "kp" in sparad);
   if (farsk && !tvinga) { nu.status = "ok"; visa(); return; }
 
   // 3. Hämta ny prognos
   try {
-    const [huvud, modeller, hav, kp] = await Promise.all([
+    const [huvud, modeller, hav, kp, kvart] = await Promise.all([
       hamtaHuvud(p.latitude, p.longitude),
       hamtaModeller(p.latitude, p.longitude),
       havBehov ? hamtaHav(p.latitude, p.longitude) : Promise.resolve(sparad?.hav ?? null),
       morker ? hamtaKp() : Promise.resolve(null),
+      hamtaKvart(p.latitude, p.longitude).catch(() => null),
     ]);
     if (id !== sokNr) return;
-    const data = { huvud, modeller, hav, kp, havHamtad: havBehov || !!sparad?.havHamtad, tid: Date.now() };
+    const data = { huvud, modeller, hav, kp, kvart, havHamtad: havBehov || !!sparad?.havHamtad, tid: Date.now() };
     cacheSpara(p, data);
     nu = { p, ...data, status: "ok" };
     visa();
@@ -859,6 +896,133 @@ function timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar }) {
   </div>`;
 }
 
+// ---------- Nederbörd minut för minut ----------
+function kvartHtml(kvart) {
+  if (!kvart?.time) return "";
+  const nuMs = Date.now();
+  const rader = kvart.time.map((t, i) => ({ t, ms: new Date(t).getTime(), mm: kvart.precipitation?.[i], sno: kvart.snowfall?.[i], temp: kvart.temperature_2m?.[i] }))
+    .filter(r => r.ms + 15 * 60e3 > nuMs).slice(0, 24);
+  if (rader.length < 8 || !rader.some(r => arTal(r.mm))) return "";
+  const blot = r => arTal(r.mm) && r.mm >= 0.05;
+  const arSno = r => (arTal(r.sno) && r.sno > 0) || (!arTal(r.sno) && arTal(r.temp) && r.temp <= 0.5);
+  const kl = r => r.t.slice(11, 16);
+  const om = r => {
+    const m = Math.max(0, Math.round((r.ms - nuMs) / 60000));
+    return m < 60 ? `om ${m} min` : `om ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+  };
+  let text;
+  if (blot(rader[0])) {
+    const typ = arSno(rader[0]) ? "Det snöar" : "Det regnar";
+    const slut = rader.findIndex(r => !blot(r));
+    text = slut === -1 ? `${typ} nu, och det fortsätter de närmaste 6 timmarna.` : `${typ} nu. Uppehåll från ca kl. ${kl(rader[slut])} (${om(rader[slut])}).`;
+  } else {
+    const start = rader.findIndex(blot);
+    if (start === -1) text = "Uppehåll de närmaste 6 timmarna.";
+    else {
+      const r = rader[start], slut = rader.findIndex((x, k) => k > start && !blot(x));
+      text = `${arSno(r) ? "Snön" : "Regnet"} börjar ca kl. ${kl(r)} (${om(r)})` + (slut === -1 ? " och håller i sig." : ` och slutar ca kl. ${kl(rader[slut])}.`);
+    }
+  }
+  const max = maxv(rader.map(r => r.mm)) ?? 0;
+  const styrka = max < 0.05 ? "" : max < 0.25 ? "Lätt." : max < 1 ? "Måttlig." : "Kraftig.";
+  return `<div class="kort">
+    <div class="kortrubrik">${ikon(rader.some(r => blot(r) && arSno(r)) ? "sno" : "droppe")} Närmaste 6 timmarna</div>
+    <p style="margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35">${esc(text)}</p>
+    ${styrka ? `<div class="liten dim">${styrka} Ljusa staplar är snö, mörka är regn.</div>` : ""}
+    <div class="kvart" aria-hidden="true">${rader.map(r => `<i class="${arSno(r) ? "s" : ""}" style="height:${blot(r) ? Math.max(8, Math.min(100, r.mm * 100)) : 0}%"></i>`).join("")}</div>
+    <div class="kvart-tid">${rader.filter((_, k) => k % 4 === 0).map(r => `<span>${esc(kl(r))}</span>`).join("")}</div>
+    ${kalla("Prognos i 15-minuterssteg (Open-Meteo). Den är mest träffsäker de närmaste timmarna.")}
+  </div>`;
+}
+
+// ---------- Lä-hittaren ----------
+// Egna platser med de väderstreck där platsen är öppen mot havet.
+const STRECK = ["N", "NO", "O", "SO", "S", "SV", "V", "NV"];
+const STRECK_FRAN = ["norr", "nordost", "öster", "sydost", "söder", "sydväst", "väster", "nordväst"];
+const STRECK_SIDA = ["norra", "nordöstra", "östra", "sydöstra", "södra", "sydvästra", "västra", "nordvästra"];
+const streckIndex = g => Math.round(((g % 360) + 360) % 360 / 45) % 8;
+function laeStatus(plats, grad) {
+  if (!arTal(grad)) return null;
+  const i = streckIndex(grad);
+  if (plats.oppen[i]) return "oppen";
+  if (plats.oppen[(i + 1) % 8] || plats.oppen[(i + 7) % 8]) return "delvis";
+  return "lae";
+}
+const LAE_TEXT = { lae: ["I lä", "b-bra"], delvis: ["Delvis skyddat", "b-mel"], oppen: ["Öppet mot vinden", "b-dal"] };
+let laeForm = null;      // { index: nummer eller null, namn, oppen: [8 x bool] }
+let laeSenast = null;    // senaste underlaget, så att kortet kan ritas om utan att allt laddas om
+
+function kompassSvg(grad) {
+  const r = arTal(grad) ? grad : 0;
+  // Pilen pekar dit vinden blåser, alltså bort från hållet den kommer från
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="Vinden kommer från ${arTal(grad) ? STRECK_FRAN[streckIndex(grad)] : "okänt håll"}">
+    <circle cx="50" cy="50" r="44" fill="var(--kort)" stroke="var(--linje)" stroke-width="2"/>
+    ${["N", "O", "S", "V"].map((b, k) => { const a = k * Math.PI / 2; return `<text x="${50 + Math.sin(a) * 35}" y="${54 - Math.cos(a) * 35}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--dim)">${b}</text>`; }).join("")}
+    ${arTal(grad) ? `<g transform="rotate(${r + 180} 50 50)"><line x1="50" y1="72" x2="50" y2="32" stroke="var(--regn)" stroke-width="5" stroke-linecap="round"/><path d="M38 38 L50 22 L62 38 Z" fill="var(--regn)"/></g>` : ""}
+  </svg>`;
+}
+
+function laeHtml(u) {
+  laeSenast = u;
+  const { huvud, forsta, arIdag, nuTimme } = u;
+  const H = huvud.hourly;
+  if (!(H.wind_direction_10m || []).some(arTal)) return "";
+  const ref = arIdag ? nuTimme : H.time.indexOf(`${forsta}T12:00`);
+  if (ref < 0) return "";
+  const grad = H.wind_direction_10m[ref], vind = H.wind_speed_10m[ref], by = H.wind_gusts_10m[ref];
+  const i = arTal(grad) ? streckIndex(grad) : null;
+  const platser = lagra.get("vk-lae", []);
+  // Timmar att bedöma: resten av dagen från nu, eller 08–20 en annan dag
+  const timmar = H.time.map((t, k) => [t, k]).filter(([t, k]) => t.startsWith(forsta) && (arIdag ? k >= ref : +t.slice(11, 13) >= 8) && +t.slice(11, 13) <= 20).map(([, k]) => k);
+  const lugnt = arTal(vind) && vind < 3;
+  const rad = (pl, idx) => {
+    const st = laeStatus(pl, grad);
+    const [txt, kl] = LAE_TEXT[st] || ["–", ""];
+    const iLae = timmar.filter(k => laeStatus(pl, H.wind_direction_10m[k]) === "lae");
+    const forstaLae = iLae[0];
+    const tidText = !timmar.length ? "" : iLae.length === timmar.length ? (arIdag ? "I lä resten av dagen." : "I lä hela dagen.")
+      : !iLae.length ? (arIdag ? "Inte i lä resten av dagen." : "Inte i lä den dagen.")
+      : st === "lae" ? `I lä nu, men vinden vrider senare.` : `I lä från ca kl. ${H.time[forstaLae].slice(11, 13)}.`;
+    const oppnaText = pl.oppen.map((o, k) => o ? STRECK[k] : null).filter(Boolean).join(", ");
+    return `<div class="lae-rad">
+      <div class="namn"><b>${esc(pl.namn)}</b><span class="liten dim">Öppen mot ${esc(oppnaText || "inget håll")}. ${esc(tidText)}</span></div>
+      <span class="chip-status ${kl}">${esc(txt)}</span>
+      <button class="lnk" data-lae-andra="${idx}" aria-label="Ändra ${esc(pl.namn)}">Ändra</button>
+    </div>`;
+  };
+  const form = !laeForm ? "" : `<div class="lae-form">
+    <label class="etikett" for="lae-namn" style="margin:0">Namn på platsen</label>
+    <input id="lae-namn" value="${esc(laeForm.namn)}" placeholder="t.ex. Viken vid bryggan" autocomplete="off">
+    <div class="liten">Tryck på de håll där platsen är <b>öppen mot havet</b>. Blåser det därifrån blir det vågor.</div>
+    <div class="kompass-val">${[7, 0, 1, 6, -1, 2, 5, 4, 3].map(k => k < 0 ? `<span class="mitt">Platsen</span>`
+      : `<button type="button" data-lae-streck="${k}" aria-pressed="${laeForm.oppen[k]}">${STRECK[k]}</button>`).join("")}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="knapp2 fylld" data-lae-spara>Spara</button>
+      <button class="knapp2" data-lae-avbryt>Avbryt</button>
+      ${laeForm.index !== null ? `<button class="lnk" data-lae-ta-bort style="margin-left:auto">Ta bort platsen</button>` : ""}
+    </div>
+    <div class="liten" id="lae-fel" style="color:var(--fara)"></div>
+  </div>`;
+  return `<div class="kort" id="lae-kort">
+    <div class="kortrubrik">${ikon("vind")} Lä-hittaren</div>
+    <div class="lae-topp">
+      ${kompassSvg(grad)}
+      <div>
+        <div style="font-size:17px;font-weight:600;line-height:1.35">${i === null ? "Vindriktningen saknas." : `Vinden kommer från ${STRECK_FRAN[i]}, ${tal(vind, " m/s")}${arTal(by) ? ` med byar på ${tal(by, " m/s")}` : ""}.`}</div>
+        ${i === null ? "" : `<div style="margin-top:4px">${lugnt ? "Svag vind, det är lugnt nästan överallt." : `Lä finns på den <b>${STRECK_SIDA[(i + 4) % 8]}</b> sidan av öar, uddar och land.`}</div>`}
+        <div class="liten dim" style="margin-top:4px">${arIdag ? "Just nu" : `Kl. 12 ${esc(etikett(forsta).toLowerCase())}`}</div>
+      </div>
+    </div>
+    ${platser.length ? `<div class="lae-lista">${platser.map(rad).join("")}</div>` :
+      `<p style="margin:14px 0 0;font-size:15px">Lägg till dina egna platser, t.ex. viken där ni åker wakeboard, och markera åt vilka håll de är öppna mot havet. Då visar appen vilka som ligger i lä.</p>`}
+    ${form || `<div style="margin-top:12px"><button class="knapp2" data-lae-ny>Lägg till plats</button></div>`}
+  </div>`;
+}
+function ritaOmLae() {
+  const el = $("lae-kort");
+  if (el && laeSenast) el.outerHTML = laeHtml(laeSenast);
+}
+
 // ---------- Lössnö-index ----------
 // Räknar på nysnö senaste 3 dygnen (nyast väger mest), hur kallt det har varit
 // sedan dess, hur mycket det har blåst och hur djup snön är.
@@ -937,7 +1101,7 @@ function varnTak(traffar, franIso, tillIso) {
   return { tak: 10, text: "" };
 }
 
-function rendera({ p, huvud, modeller, hav, kp, vatten, morker, varnTraffar = [] }) {
+function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraffar = [] }) {
   const d = huvud.daily, tider = d.time;
   const idagIso = datumStr(new Date());
   const i0 = Math.max(0, tider.indexOf(idagIso));
@@ -1018,7 +1182,9 @@ function rendera({ p, huvud, modeller, hav, kp, vatten, morker, varnTraffar = []
 
   // Timme för timme
   const arIdag = forsta === idagIso;
+  if (arIdag) h += kvartHtml(kvart);
   h += timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar });
+  if (vatten) h += laeHtml({ huvud, forsta, arIdag, nuTimme });
 
   // Åska och UV
   const cape = maxv(urval.flatMap(i => huvud.hourly.cape.filter((_, j) => huvud.hourly.time[j].startsWith(tider[i]))));
@@ -1216,6 +1382,27 @@ $("aktiviteter").addEventListener("click", e => { const b = e.target.closest("[d
 $("perioder").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) { period = b.dataset.p; ritaVal(); omrita(); } });
 $("hamta").onclick = () => hamtaPrognos({ tvinga: true });
 $("resultat").addEventListener("click", e => { if (e.target.closest("[data-uppdatera]")) hamtaPrognos({ tvinga: true }); });
+$("resultat").addEventListener("input", e => { if (e.target.id === "lae-namn" && laeForm) laeForm.namn = e.target.value; });
+$("resultat").addEventListener("click", e => {
+  const t = e.target.closest("[data-lae-ny],[data-lae-andra],[data-lae-streck],[data-lae-spara],[data-lae-avbryt],[data-lae-ta-bort]");
+  if (!t) return;
+  const platser = lagra.get("vk-lae", []);
+  if (t.hasAttribute("data-lae-ny")) laeForm = { index: null, namn: "", oppen: Array(8).fill(false) };
+  else if (t.hasAttribute("data-lae-andra")) { const k = +t.dataset.laeAndra; laeForm = { index: k, namn: platser[k].namn, oppen: [...platser[k].oppen] }; }
+  else if (t.hasAttribute("data-lae-streck")) { const k = +t.dataset.laeStreck; laeForm.oppen[k] = !laeForm.oppen[k]; }
+  else if (t.hasAttribute("data-lae-avbryt")) laeForm = null;
+  else if (t.hasAttribute("data-lae-ta-bort")) { platser.splice(laeForm.index, 1); lagra.set("vk-lae", platser); laeForm = null; }
+  else if (t.hasAttribute("data-lae-spara")) {
+    const namn = laeForm.namn.trim();
+    if (!namn || !laeForm.oppen.some(Boolean)) { $("lae-fel").textContent = !namn ? "Skriv ett namn på platsen." : "Markera minst ett håll där platsen är öppen mot havet."; return; }
+    const ny = { namn, oppen: laeForm.oppen };
+    if (laeForm.index === null) platser.push(ny); else platser[laeForm.index] = ny;
+    lagra.set("vk-lae", platser); laeForm = null;
+  }
+  ritaOmLae();
+  if (laeForm && t.hasAttribute("data-lae-streck")) $("resultat").querySelector(`[data-lae-streck="${t.dataset.laeStreck}"]`)?.focus();
+  else if (laeForm && !t.hasAttribute("data-lae-streck")) $("lae-namn")?.focus();
+});
 $("plats").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); hamtaPrognos(); } });
 $("plats").addEventListener("input", () => { valdPlats = null; $("traffar").hidden = true; sparPlatser.rita(); });
 $("stjarna").onclick = async () => {
@@ -1238,6 +1425,11 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "1.4", datum: "2026-12-15", andringar: [
+    "Närmaste 6 timmarna: när snö eller regn börjar och slutar, i 15-minuterssteg, t.ex. \"Snön börjar ca kl. 22:15 (om 25 min)\".",
+    "Lä-hittaren för båt, wakeboard, vattenskoter, segling och fiske: kompass med vindpil och var det finns lä.",
+    "Lägg in dina egna platser och markera åt vilka håll de är öppna mot havet. Appen visar vilka som ligger i lä nu och senare under dagen.",
+  ] },
   { nr: "1.3", datum: "2026-12-15", andringar: [
     "Timme för timme: vädret och ett betyg för din aktivitet varje timme, med de bästa timmarna markerade.",
     "Mörka timmar visas streckade och får lägre betyg, så att det bästa dagsljuset syns direkt.",
