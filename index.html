@@ -216,6 +216,22 @@ button { font: inherit; color: inherit; }
 .dela-ruta { margin-top: 12px; }
 .dela-ruta textarea { width: 100%; min-height: 150px; font: 14px/1.45 var(--text); padding: 10px; border-radius: 10px; border: 1px solid var(--linje); background: var(--kort); color: var(--fg); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; z-index: 20; max-width: calc(100% - 32px); text-align: center; }
+.snohist { margin-top: 14px; }
+.snohist svg { display: block; width: 100%; height: 90px; }
+.snohist .staplar, .snohist .dagar { display: grid; gap: 2px; }
+.snohist .staplar { height: 48px; align-items: end; border-top: 1px solid var(--linje); padding-top: 4px; }
+.snohist .staplar i { display: block; background: var(--snofarg); border-radius: 2px 2px 0 0; }
+.snohist .prognos { opacity: .45; }
+.snohist .dagar { font-size: 11px; color: var(--dim); margin-top: 4px; text-align: center; }
+.snohist .dagar .idag { color: var(--fg); font-weight: 700; }
+.forklaring { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin-top: 8px; }
+.forklaring span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--snofarg); }
+.forklaring .linje::before { height: 3px; vertical-align: 3px; background: var(--regn); }
+.tecken { margin: 12px 0 0; padding-left: 20px; line-height: 1.5; }
+.segel { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-top: 12px; }
+.segel > div { flex: none; width: 64px; text-align: center; background: var(--bg); border-radius: 10px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.segel svg { width: 26px; height: 26px; }
+.segel .kn { font: 700 19px/1.1 var(--display); }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -503,7 +519,7 @@ async function hamtaKvart(lat, lon) {
   return null;
 }
 async function hamtaHuvud(lat, lon) {
-  const bas = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=3&forecast_days=9`;
+  const bas = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=7&forecast_days=9`;
   const varianter = [
     bas + `&daily=${DAG_VAR},precipitation_probability_max,uv_index_max&hourly=snow_depth,cloud_cover,cape,${TIM_VAR}&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,weather_code`,
     bas + `&daily=${DAG_VAR}&hourly=snow_depth,cloud_cover,cape,${TIM_VAR}`,
@@ -729,20 +745,22 @@ async function hamtaPrognos({ tvinga = false } = {}) {
   hamtaVarningar().then(() => { if (id === sokNr && nu) visa(); });
 
   // 2. Är den sparade färsk nog behövs ingen ny hämtning
-  const farsk = sparad && Date.now() - sparad.tid < FARSK_MS && (sparad.huvud.hourly?.wind_direction_10m || []).some(arTal) && (!havBehov || sparad.havHamtad) && (!morker || "kp" in sparad);
+  const isBehov = manad >= 11 || manad <= 4;
+  const farsk = sparad && Date.now() - sparad.tid < FARSK_MS && (sparad.huvud.hourly?.wind_direction_10m || []).some(arTal) && sparad.huvud.daily.time.length >= 16 && (!isBehov || sparad.isData) && (!havBehov || sparad.havHamtad) && (!morker || "kp" in sparad);
   if (farsk && !tvinga) { nu.status = "ok"; visa(); return; }
 
   // 3. Hämta ny prognos
   try {
-    const [huvud, modeller, hav, kp, kvart] = await Promise.all([
+    const [huvud, modeller, hav, kp, kvart, isData] = await Promise.all([
       hamtaHuvud(p.latitude, p.longitude),
       hamtaModeller(p.latitude, p.longitude),
       havBehov ? hamtaHav(p.latitude, p.longitude) : Promise.resolve(sparad?.hav ?? null),
       morker ? hamtaKp() : Promise.resolve(null),
       hamtaKvart(p.latitude, p.longitude).catch(() => null),
+      isBehov ? hamtaIs(p.latitude, p.longitude).catch(() => null) : Promise.resolve(null),
     ]);
     if (id !== sokNr) return;
-    const data = { huvud, modeller, hav, kp, kvart, havHamtad: havBehov || !!sparad?.havHamtad, tid: Date.now() };
+    const data = { huvud, modeller, hav, kp, kvart, isData, havHamtad: havBehov || !!sparad?.havHamtad, tid: Date.now() };
     cacheSpara(p, data);
     nu = { p, ...data, status: "ok" };
     visa();
@@ -1126,7 +1144,7 @@ function ritaTurer() {
       ${vinter ? `<div><span class="etikett">Hur bra var lössnön?</span>${skalaHtml("lossnoDin", turForm.lossnoDin)}</div>` : ""}
       <label for="tur-ant">Anteckning (valfritt)<input id="tur-ant" value="${esc(turForm.anteckning)}" placeholder="t.ex. vindpackat på myren, puder i skogen" autocomplete="off"></label>
       <div class="liten ${pr ? "" : "dim"}">${pr ? `Appen gav ${pr.betygApp}/10${arTal(pr.lossnoApp) ? ` och lössnö-index ${pr.lossnoApp}/10` : ""} för den dagen, före justering. Det sparas med turen.`
-        : "Appen har ingen prognos sparad för den dagen och platsen. Turen sparas, men används inte för att lära appen. Hämta prognosen för platsen först, eller logga senast 3 dagar efter turen."}</div>
+        : "Appen har ingen prognos sparad för den dagen och platsen. Turen sparas, men används inte för att lära appen. Hämta prognosen för platsen först, eller logga senast 7 dagar efter turen."}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="knapp2 fylld" data-tur-spara>Spara turen</button>
         <button class="knapp2" data-tur-avbryt>Avbryt</button>
@@ -1320,6 +1338,160 @@ function ritaKarta() {
   karta.fitBounds([[centrum[0] - NAT.dLat - halvLat, centrum[1] - NAT.dLon - halvLon], [centrum[0] + NAT.dLat + halvLat, centrum[1] + NAT.dLon + halvLon]]);
 }
 
+// ---------- Snöhistorik ----------
+function snohistorikHtml(huvud, i0) {
+  const d = huvud.daily, H = huvud.hourly;
+  const fran = Math.max(0, i0 - 7), till = Math.min(d.time.length - 1, i0 + 6);
+  const dagar = [];
+  for (let i = fran; i <= till; i++) {
+    const k = H.time.indexOf(`${d.time[i]}T12:00`);
+    dagar.push({ iso: d.time[i], idag: i === i0, prognos: i > i0, ny: d.snowfall_sum?.[i], djup: arTal(H.snow_depth?.[k]) ? H.snow_depth[k] * 100 : null });
+  }
+  if (!dagar.some(x => arTal(x.djup) && x.djup > 0) && !dagar.some(x => (x.ny || 0) > 0)) return "";
+  const n = dagar.length, maxDjup = Math.max(10, ...dagar.map(x => x.djup ?? 0)) * 1.15, maxNy = Math.max(5, ...dagar.map(x => x.ny ?? 0));
+  const xs = k => ((k + 0.5) / n) * 100, ys = v => 60 - (v / maxDjup) * 56;
+  const med = dagar.map((x, k) => arTal(x.djup) ? [xs(k), ys(x.djup)] : null).filter(Boolean);
+  const kIdag = dagar.findIndex(x => x.idag);
+  const forbi = med.filter((_, k) => k <= kIdag), fram = med.filter((_, k) => k >= kIdag);
+  const linje = pts => pts.map(q => q.join(",")).join(" ");
+  const yta = med.length ? `M${med[0][0]},60 L${linje(med).replace(/ /g, " L")} L${med[med.length - 1][0]},60 Z` : "";
+  // Sammanfattning
+  const forst = dagar.find(x => arTal(x.djup)), nuD = dagar[kIdag]?.djup;
+  const kommande = summa(dagar.filter(x => x.prognos).slice(0, 3).map(x => x.ny)) ?? 0;
+  let text = "";
+  if (arTal(forst?.djup) && arTal(nuD)) {
+    const diff = nuD - forst.djup;
+    text = Math.abs(diff) < 3 ? `Snödjupet har legat kring ${Math.round(nuD)} cm senaste veckan.`
+      : `Snödjupet har ${diff > 0 ? "ökat" : "minskat"} från ${Math.round(forst.djup)} till ${Math.round(nuD)} cm senaste veckan.`;
+  }
+  text += kommande >= 1 ? ` ${tal(kommande, " cm", kommande < 10 && kommande % 1 ? 1 : 0)} nysnö väntas de närmaste 3 dagarna.` : " Ingen nysnö att tala om de närmaste 3 dagarna.";
+  const kol = `grid-template-columns: repeat(${n}, minmax(0, 1fr))`;
+  return `<div class="kort">
+    <div class="kortrubrik">${ikon("sno")} Snö senaste veckan och framåt</div>
+    <p style="margin:8px 0 0;font-size:15px">${esc(text.trim())}</p>
+    <div class="snohist">
+      <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+        ${yta ? `<path d="${yta}" fill="var(--snofarg)" opacity=".25"/>` : ""}
+        ${forbi.length > 1 ? `<polyline points="${linje(forbi)}" fill="none" stroke="var(--regn)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` : ""}
+        ${fram.length > 1 ? `<polyline points="${linje(fram)}" fill="none" stroke="var(--regn)" stroke-width="2.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ""}
+        ${kIdag >= 0 ? `<line x1="${xs(kIdag)}" x2="${xs(kIdag)}" y1="0" y2="60" stroke="var(--dim)" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>` : ""}
+      </svg>
+      <div class="staplar" style="${kol}">${dagar.map(x => `<i class="${x.prognos ? "prognos" : ""}" style="height:${arTal(x.ny) && x.ny > 0 ? Math.max(6, (x.ny / maxNy) * 100) : 0}%" title="${tal(x.ny, " cm", 1)}"></i>`).join("")}</div>
+      <div class="dagar" style="${kol}">${dagar.map((x, k) => `<span class="${x.idag ? "idag" : ""}">${x.idag ? "Idag" : k % 2 === kIdag % 2 ? esc(etikett(x.iso).split(" ")[0]) : ""}</span>`).join("")}</div>
+    </div>
+    <div class="forklaring"><span class="linje">Snödjup (streckat = prognos)</span><span>Nysnö per dygn (ljusare = prognos)</span></div>
+    ${arTal(nuD) ? `<div class="liten dim" style="margin-top:6px">Störst snödjup: ${Math.round(Math.max(...dagar.map(x => x.djup ?? 0)))} cm. Nu: ${Math.round(nuD)} cm.</div>` : ""}
+  </div>`;
+}
+
+// ---------- Isläge ----------
+// Uppskattar förutsättningarna för is från köldsumman: summan av minusgrader per dygn
+// sedan senaste töperioden. Ingen mätning, och aldrig ett besked om att isen bär.
+async function hamtaIs(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&past_days=60&forecast_days=1&daily=temperature_2m_mean,temperature_2m_max,rain_sum`;
+  const d = await hamtaJson(url, 12000);
+  return d.daily?.time ? d.daily : null;
+}
+function isBedomning(isData) {
+  if (!isData) return null;
+  const idag = datumStr(new Date());
+  const slut = isData.time.indexOf(idag);
+  if (slut < 0) return null;
+  let kold = 0;
+  for (let i = 0; i < slut; i++) {
+    const m = isData.temperature_2m_mean[i];
+    if (!arTal(m)) continue;
+    kold = m < 0 ? kold - m : Math.max(0, kold - 2 * m);
+  }
+  const senaste = Array.from({ length: 5 }, (_, k) => slut - 1 - k).filter(i => i >= 0);
+  const to = senaste.some(i => isData.temperature_2m_max[i] > 0.5);
+  const regn = senaste.some(i => (isData.rain_sum?.[i] || 0) >= 1);
+  const niva = kold < 15 ? 0 : kold < 60 ? 1 : kold < 150 ? 2 : 3;
+  return { kold: Math.round(kold), niva, to, regn };
+}
+function isHtml(B) {
+  if (!B) return "";
+  const rubrik = ["Ingen is att räkna med", "Isen har börjat lägga sig, men är tunn och osäker", "Isen växer, men kan vara tunn på många ställen", "Goda förutsättningar för tjockare is"][B.niva];
+  const farg = ["var(--fara)", "var(--fara)", "var(--boj)", "var(--gran)"][B.niva];
+  return `<div class="kort">
+    <div class="kortrubrik">${ikon("sno")} Isläge på sjöarna</div>
+    <div style="font-size:18px;font-weight:600;color:${farg};margin-top:8px;line-height:1.35">${esc(rubrik)}</div>
+    <div class="liten dim" style="margin-top:4px">Köldsumma ${B.kold} sedan senaste töperioden. Ju högre, desto längre har det varit kallt nog för att isen ska växa.</div>
+    ${B.to || B.regn ? `<p style="margin:10px 0 0;font-size:15px;color:var(--fara)"><b>Det har varit ${B.regn ? "regn och " : ""}plusgrader senaste dagarna.</b> Isen kan vara svagare och ha vatten på sig.</p>` : ""}
+    <p style="margin:10px 0 0;font-size:15px">Det här är en uppskattning från lufttemperaturen, inte en mätning, och säger aldrig att isen bär. Strömmar, in- och utlopp, vass och snö på isen gör den svagare, och havsis är ofta svagare än sjöis. <b>Mät alltid tjockleken själv och ha isdubbar med dig.</b></p>
+    <div class="lankar" style="margin-top:10px">${lankKnapp("https://skridskonet.se", "Rapporter från Skridskonätet")}</div>
+  </div>`;
+}
+
+// ---------- Lavinrisk ----------
+// lavinprognoser.se har ingen öppen datatjänst, så appen gissar ingen nivå. Den länkar till
+// prognosen och visar vädertecken som brukar höja lavinfaran.
+function lavinHtml(huvud, ref) {
+  const hojd = huvud.elevation;
+  if (!arTal(hojd) || hojd < 500 || ref < 0) return "";
+  const H = huvud.hourly;
+  const L = lossnoIndex(huvud, ref);
+  const tecken = [];
+  if (L && L.total >= 30) tecken.push(`Mycket nysnö: ${Math.round(L.total)} cm senaste 3 dygnen.`);
+  if (L && L.total >= 10 && arTal(L.vMax24) && L.vMax24 >= 8) tecken.push(`Snö och blåst, upp till ${tal(L.vMax24, " m/s")}. Det bygger vindpackade flak i läsidor.`);
+  if (L && arTal(L.tMax48) && L.tMax48 > 0) tecken.push(`Plusgrader senaste 2 dygnen (${grad(L.tMax48)}), som gör snön blöt och tung.`);
+  const t24 = H.temperature_2m.slice(Math.max(0, ref - 24), ref + 1).filter(arTal);
+  if (t24.length > 2 && Math.max(...t24) - Math.min(...t24) >= 8 && t24[t24.length - 1] > t24[0]) tecken.push("Snabb uppvärmning senaste dygnet.");
+  const regn = summa(H.precipitation.slice(Math.max(0, ref - 48), ref + 1).map((v, k) => (H.temperature_2m[Math.max(0, ref - 48) + k] ?? -5) > 0.5 ? v : 0));
+  if (regn >= 2) tecken.push("Regn på snön senaste 2 dygnen.");
+  return `<div class="kort">
+    <div class="kortrubrik">${ikon("varning")} Lavinrisk</div>
+    <p style="margin:8px 0 0;font-size:16px;font-weight:600">Platsen ligger ca ${Math.round(hojd)} m ö.h. Kolla dagens lavinprognos innan du kör i brant terräng.</p>
+    <a class="storlank" style="margin-top:12px" href="https://lavinprognoser.se" target="_blank" rel="noopener noreferrer">Öppna lavinprognoser.se ${ikon("lank")}</a>
+    <div style="margin-top:14px;font-weight:600">Vädertecken som höjer lavinfaran</div>
+    ${tecken.length ? `<ul class="tecken">${tecken.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p style="margin:6px 0 0;font-size:15px">Inga tydliga vädertecken just nu, men lavinfaran kan ändå vara hög. Prognosen gäller.</p>`}
+    <p class="liten dim" style="margin:10px 0 0">Laviner släpper oftast i sluttningar brantare än ca 30 grader. Ha alltid sändare, sond och spade, och åk inte ensam.</p>
+  </div>`;
+}
+
+// ---------- Segelväder ----------
+const KNOP = 1.94384;
+const BEAUFORT = [[0.3, "Stiltje"], [1.6, "Nästan stiltje"], [3.4, "Lätt bris"], [5.5, "God bris"], [8, "Frisk bris"], [10.8, "Styv bris"],
+  [13.9, "Hård bris"], [17.2, "Styv kuling"], [20.8, "Hård kuling"], [24.5, "Halv storm"], [Infinity, "Storm"]];
+const beaufort = ms => BEAUFORT.find(([g]) => ms < g)?.[1] ?? "Storm";
+function pilSvg(grad) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${(grad ?? 0) + 180} 12 12)"><line x1="12" y1="19" x2="12" y2="6" stroke="var(--regn)" stroke-width="2.5" stroke-linecap="round"/><path d="M7 9 L12 3 L17 9 Z" fill="var(--regn)"/></g></svg>`;
+}
+function segelHtml({ huvud, forsta, arIdag, nuTimme }) {
+  const H = huvud.hourly;
+  const idx = H.time.map((t, k) => [t, k]).filter(([t, k]) => t.startsWith(forsta) && (arIdag ? k >= nuTimme : +t.slice(11, 13) >= 8) && +t.slice(11, 13) <= 21).map(([, k]) => k);
+  if (idx.length < 2 || !(H.wind_speed_10m || []).some(arTal)) return "";
+  const v = idx.map(k => H.wind_speed_10m[k]).filter(arTal), b = idx.map(k => H.wind_gusts_10m[k]).filter(arTal);
+  const minV = Math.min(...v), maxV = Math.max(...v), maxB = b.length ? Math.max(...b) : null;
+  const kvot = medel(idx.map(k => arTal(H.wind_gusts_10m[k]) && H.wind_speed_10m[k] > 1 ? H.wind_gusts_10m[k] / H.wind_speed_10m[k] : null).filter(arTal));
+  const byighet = !arTal(kvot) ? "" : kvot < 1.3 ? "Jämn vind." : kvot < 1.6 ? "Byig vind." : "Mycket byig vind, räkna med plötsliga byar.";
+  // Hur vinden vrider: skillnad i grader mellan första och sista timmen, kortaste vägen runt
+  const g0 = H.wind_direction_10m[idx[0]], g1 = H.wind_direction_10m[idx[idx.length - 1]];
+  let vrid = "";
+  if (arTal(g0) && arTal(g1)) {
+    const diff = ((g1 - g0 + 540) % 360) - 180;
+    vrid = Math.abs(diff) < 30 ? `Vinden ligger stadigt från ${STRECK_FRAN[streckIndex(g0)]}.`
+      : `Vinden vrider från ${STRECK_FRAN[streckIndex(g0)]} till ${STRECK_FRAN[streckIndex(g1)]} (${diff > 0 ? "medsols" : "motsols"}) ${arIdag ? "under resten av dagen" : "under dagen"}.`;
+  }
+  const kn = ms => Math.round(ms * KNOP);
+  const rad1 = minV === maxV ? `${beaufort(maxV)}, ${kn(maxV)} knop` : `${beaufort(minV)} till ${beaufort(maxV).toLowerCase()}, ${kn(minV)}–${kn(maxV)} knop`;
+  const rad = maxB && kn(maxB) >= 28 ? "Kulingbyar. Med en mindre båt är det bättre att stanna i hamn."
+    : maxB && kn(maxB) >= 20 ? "Kraftiga byar, reva i tid." : maxV < 2 ? "Väldigt lite vind för att segla." : "";
+  return `<div class="kort">
+    <div class="kortrubrik">${ikon("vind")} Segelväder ${arIdag ? "idag" : esc(etikett(forsta).toLowerCase())}</div>
+    <p style="margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35">${esc(rad1)}${maxB ? `, byar upp till ${kn(maxB)} knop` : ""}.</p>
+    <p style="margin:4px 0 0;font-size:15px">${esc([byighet, vrid, rad].filter(Boolean).join(" "))}</p>
+    <div class="segel">${idx.map(k => `<div>
+      <span class="liten dim num">${H.time[k].slice(11, 13)}</span>
+      ${pilSvg(H.wind_direction_10m[k])}
+      <span class="kn num">${arTal(H.wind_speed_10m[k]) ? kn(H.wind_speed_10m[k]) : "–"}</span>
+      <span class="liten dim num">${arTal(H.wind_gusts_10m[k]) ? `byar ${kn(H.wind_gusts_10m[k])}` : ""}</span>
+      <span class="liten">${arTal(H.wind_direction_10m[k]) ? STRECK[streckIndex(H.wind_direction_10m[k])] : ""}</span>
+    </div>`).join("")}</div>
+    <div class="liten dim">Vind i knop. Pilen visar vart vinden blåser.</div>
+  </div>`;
+}
+
 // ---------- Lössnö-index ----------
 // Räknar på nysnö senaste 3 dygnen (nyast väger mest), hur kallt det har varit
 // sedan dess, hur mycket det har blåst och hur djup snön är.
@@ -1403,7 +1575,7 @@ function varnTak(traffar, franIso, tillIso) {
   return { tak: 10, text: "" };
 }
 
-function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraffar = [] }) {
+function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, varnTraffar = [] }) {
   const d = huvud.daily, tider = d.time;
   const idagIso = datumStr(new Date());
   const i0 = Math.max(0, tider.indexOf(idagIso));
@@ -1493,6 +1665,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
   const arIdag = forsta === idagIso;
   if (arIdag) h += kvartHtml(kvart);
   h += timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar });
+  if (aktivitet === "Segling") h += segelHtml({ huvud, forsta, arIdag, nuTimme });
   if (vatten) h += laeHtml({ huvud, forsta, arIdag, nuTimme });
 
   // Åska och UV
@@ -1508,10 +1681,15 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
       <div class="liten">${esc(uvText)}</div></div>
   </div>`;
 
+  // Isläge för skoter, skidor och fiske på vintern
+  if (isData && (VINTER.includes(aktivitet) || aktivitet === "Fiske")) h += isHtml(isBedomning(isData));
+
   // Lössnö-index för skoter och skidor
   if (VINTER.includes(aktivitet)) {
     const ref = arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`);
+    h += lavinHtml(huvud, ref);
     h += lossnoHtml(lossnoIndex(huvud, ref), arIdag, forsta);
+    h += snohistorikHtml(huvud, i0);
     kartDag = { forsta, arIdag };
     h += `<div class="kort" id="sno-karta-kort">
       <div class="kortrubrik">${ikon("berg")} Snökarta</div>
@@ -1766,6 +1944,12 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "1.8", datum: "2026-12-15", andringar: [
+    "Snöhistorik: snödjup och nysnö senaste veckan och de närmaste dagarna i en graf, med en sammanfattning om snön byggs upp eller smälter.",
+    "Isläge på sjöarna för snöskoter, skidor och fiske på vintern: en uppskattning från köldsumman och varning efter töväder. Den säger aldrig att isen bär.",
+    "Lavinrisk när platsen ligger i fjällen: knapp till dagens lavinprognos och vädertecken som höjer lavinfaran.",
+    "Segelväder när du väljer Segling: vind och byar i knop timme för timme, bris och kuling enligt Beaufort, hur byig vinden är och hur den vrider under dagen.",
+  ] },
   { nr: "1.7", datum: "2026-12-15", andringar: [
     "Ny knapp, Dela prognosen, under betyget: skickar en kort sammanfattning via telefonens delningsmeny, t.ex. till kompisarna i Messenger eller SMS.",
     "Sammanfattningen tar med plats, betyg, temperatur, vind, SMHI-varningar, lössnö och bästa tiden, plus en länk till appen.",
