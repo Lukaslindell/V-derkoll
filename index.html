@@ -618,6 +618,11 @@ function betygDag(akt, dag) {
       if (arTal(tmax) && tmax < -15) { p -= 2; tips.push("Mycket kallt, klä dig i lager."); }
       if (akt === "Hundpromenad" && arTal(tmax) && tmax > 25) { p -= 3; tips.push("Varmt för hunden, gå morgon eller kväll."); }
   }
+  if (["Segling", "Båttur", "Wakeboard", "Vattenskoter"].includes(akt) && arTal(tmax)) {
+    const [kall, minus] = ["Wakeboard", "Vattenskoter"].includes(akt) ? [12, 5] : [5, 0];
+    if (tmax < minus) { p -= 5; tips.splice(0, tips.length, ...tips.filter(t => !/^Bra seglarvind|Lugnt vatten|Lugnt, bra/.test(t))); tips.unshift(["Segling", "Båttur"].includes(akt) ? "Minusgrader: risk för is på däck och i hamnen, och vattnet är iskallt." : "För kallt för att åka, även med torrdräkt."); }
+    else if (tmax < kall) p -= 2;
+  }
   if (VATTEN.includes(akt) && arTal(tmax) && tmax < 8) tips.push("Kallt vatten, ha flytväst och varma kläder.");
   return { betyg: Math.max(1, Math.min(10, Math.round(p))), tips };
 }
@@ -709,7 +714,7 @@ function visa() {
   let innehall;
   const varnTraffar = varn && varn.lista ? varningarForPlats(nu.p, varn.lista) : [];
   try { innehall = rendera({ ...nu, vatten, morker, varnTraffar }); }
-  catch (e) { innehall = `<div class="meddelande m-fel" role="alert">Prognosen gick inte att visa. Tryck på Uppdatera för att hämta den på nytt.</div>`; }
+  catch (e) { console.error(e); innehall = `<div class="meddelande m-fel" role="alert">Prognosen gick inte att visa. Tryck på Uppdatera för att hämta den på nytt.</div>`; }
   $("resultat").innerHTML = stampelHtml() + varningarHtml(nu.p) + innehall;
   if (snoKarta.oppen && $("sno-karta")) visaKarta();
 }
@@ -889,6 +894,10 @@ function betygTimme(akt, x) {
       if (v > 12) p -= 3;
       if (arTal(x.temp) && x.temp < -15) p -= 2;
   }
+  if (["Segling", "Båttur", "Wakeboard", "Vattenskoter"].includes(akt) && arTal(x.temp)) {
+    const [kall, minus] = ["Wakeboard", "Vattenskoter"].includes(akt) ? [12, 5] : [5, 0];
+    if (x.temp < minus) p -= 5; else if (x.temp < kall) p -= 2;
+  }
   if (!x.ljust && akt !== "Hundpromenad") p -= 3;
   return Math.max(1, Math.min(x.tak ?? 10, Math.round(p)));
 }
@@ -931,7 +940,7 @@ function timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar }) {
   }
   fonster++;
   const bastaText = !bast ? "Det är mörkt resten av dagen." :
-    bast.snitt >= 6 ? `Bästa tiden: kl. ${String(timmar[bast.k].h).padStart(2, "0")}–${String((timmar[bast.k + fonster - 1].h + 1) % 24).padStart(2, "0")}.` :
+    bast.snitt >= 6 ? `Bästa tiden: ${timmar[bast.k].tid.slice(0, 10) !== forsta ? "imorgon " : ""}kl. ${String(timmar[bast.k].h).padStart(2, "0")}–${String((timmar[bast.k + fonster - 1].h + 1) % 24).padStart(2, "0")}.` :
     "Inga riktigt bra timmar för det här, men de markerade är minst dåliga.";
   senastBasta = bast && bast.snitt >= 6 ? bastaText : null;
   const dagNamn = arIdag ? "idag" : etikett(forsta).toLowerCase();
@@ -1390,10 +1399,10 @@ function snohistorikHtml(huvud, i0) {
 async function hamtaIs(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&past_days=60&forecast_days=1&daily=temperature_2m_mean,temperature_2m_max,rain_sum`;
   const d = await hamtaJson(url, 12000);
-  return d.daily?.time ? d.daily : null;
+  return d.daily?.time && Array.isArray(d.daily.temperature_2m_mean) ? d.daily : null;
 }
 function isBedomning(isData) {
-  if (!isData) return null;
+  if (!isData?.time || !Array.isArray(isData.temperature_2m_mean)) return null;
   const idag = datumStr(new Date());
   const slut = isData.time.indexOf(idag);
   if (slut < 0) return null;
@@ -1404,7 +1413,7 @@ function isBedomning(isData) {
     kold = m < 0 ? kold - m : Math.max(0, kold - 2 * m);
   }
   const senaste = Array.from({ length: 5 }, (_, k) => slut - 1 - k).filter(i => i >= 0);
-  const to = senaste.some(i => isData.temperature_2m_max[i] > 0.5);
+  const to = senaste.some(i => isData.temperature_2m_max?.[i] > 0.5);
   const regn = senaste.some(i => (isData.rain_sum?.[i] || 0) >= 1);
   const niva = kold < 15 ? 0 : kold < 60 ? 1 : kold < 150 ? 2 : 3;
   return { kold: Math.round(kold), niva, to, regn };
@@ -1458,8 +1467,17 @@ function pilSvg(grad) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${(grad ?? 0) + 180} 12 12)"><line x1="12" y1="19" x2="12" y2="6" stroke="var(--regn)" stroke-width="2.5" stroke-linecap="round"/><path d="M7 9 L12 3 L17 9 Z" fill="var(--regn)"/></g></svg>`;
 }
 function segelHtml({ huvud, forsta, arIdag, nuTimme }) {
+  const imorgon = arIdag;
   const H = huvud.hourly;
-  const idx = H.time.map((t, k) => [t, k]).filter(([t, k]) => t.startsWith(forsta) && (arIdag ? k >= nuTimme : +t.slice(11, 13) >= 8) && +t.slice(11, 13) <= 21).map(([, k]) => k);
+  let idx = H.time.map((t, k) => [t, k]).filter(([t, k]) => t.startsWith(forsta) && (arIdag ? k >= nuTimme : +t.slice(11, 13) >= 8) && +t.slice(11, 13) <= 21).map(([, k]) => k);
+  if (idx.length < 2 && arIdag) {
+    // Kvällen är slut, visa morgondagen i stället
+    const k8 = H.time.findIndex((t, k) => k > nuTimme && t.endsWith("T08:00"));
+    if (k8 >= 0) {
+      forsta = H.time[k8].slice(0, 10); arIdag = false;
+      idx = H.time.map((t, k) => [t, k]).filter(([t]) => t.startsWith(forsta) && +t.slice(11, 13) >= 8 && +t.slice(11, 13) <= 21).map(([, k]) => k);
+    }
+  }
   if (idx.length < 2 || !(H.wind_speed_10m || []).some(arTal)) return "";
   const v = idx.map(k => H.wind_speed_10m[k]).filter(arTal), b = idx.map(k => H.wind_gusts_10m[k]).filter(arTal);
   const minV = Math.min(...v), maxV = Math.max(...v), maxB = b.length ? Math.max(...b) : null;
@@ -1478,7 +1496,7 @@ function segelHtml({ huvud, forsta, arIdag, nuTimme }) {
   const rad = maxB && kn(maxB) >= 28 ? "Kulingbyar. Med en mindre båt är det bättre att stanna i hamn."
     : maxB && kn(maxB) >= 20 ? "Kraftiga byar, reva i tid." : maxV < 2 ? "Väldigt lite vind för att segla." : "";
   return `<div class="kort">
-    <div class="kortrubrik">${ikon("vind")} Segelväder ${arIdag ? "idag" : esc(etikett(forsta).toLowerCase())}</div>
+    <div class="kortrubrik">${ikon("vind")} Segelväder ${arIdag ? "idag" : imorgon ? "imorgon" : esc(etikett(forsta).toLowerCase())}</div>
     <p style="margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35">${esc(rad1)}${maxB ? `, byar upp till ${kn(maxB)} knop` : ""}.</p>
     <p style="margin:4px 0 0;font-size:15px">${esc([byighet, vrid, rad].filter(Boolean).join(" "))}</p>
     <div class="segel">${idx.map(k => `<div>
@@ -1642,6 +1660,12 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
     </div>
   </div>`;
 
+  // Ingen data alls: visa inget betyg, eftersom det inte skulle bygga på något
+  if (!arTal(tmax) && !arTal(tmin) && !arTal(vind)) {
+    delaText = "";
+    return h + `<div class="meddelande m-info" role="status">Vädertjänsten skickade en prognos utan värden för den här platsen och dagen. Tryck på Uppdatera om en stund. Kolla SMHI eller YR under tiden.</div>`;
+  }
+
   // Aktivitet
   const bFarg = "var(--boj-ljus)";
   h += `<div class="aktkort">
@@ -1661,34 +1685,22 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
     <div class="dela-ruta" id="dela-ruta" hidden></div>
   </div>`;
 
-  // Timme för timme
+  // Lössnö och lavin direkt under betyget för skoter och skidor
   const arIdag = forsta === idagIso;
+  const vinterRef = arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`);
+  if (VINTER.includes(aktivitet)) {
+    h += lossnoHtml(lossnoIndex(huvud, vinterRef), arIdag, forsta);
+    h += lavinHtml(huvud, vinterRef);
+  }
+
+  // Timme för timme
   if (arIdag) h += kvartHtml(kvart);
   h += timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar });
   if (aktivitet === "Segling") h += segelHtml({ huvud, forsta, arIdag, nuTimme });
   if (vatten) h += laeHtml({ huvud, forsta, arIdag, nuTimme });
 
-  // Åska och UV
-  const cape = maxv(urval.flatMap(i => huvud.hourly.cape.filter((_, j) => huvud.hourly.time[j].startsWith(tider[i]))));
-  const askRisk = kod >= 95 ? "hög" : arTal(cape) && cape > 800 ? "medel" : arTal(cape) && cape > 300 ? "låg" : "ingen";
-  const askFarg = { hög: "var(--fara)", medel: "var(--boj)", låg: "var(--gran)", ingen: "var(--gran)" }[askRisk];
-  const uvText = !arTal(uv) ? "" : uv < 3 ? "Låg" : uv < 6 ? "Måttlig" : uv < 8 ? "Hög, smörj in dig" : "Mycket hög";
-  h += `<div class="kort tva">
-    <div><div class="kortrubrik">${ikon("aska")} Åska</div>
-      <div class="kond" style="font-size:28px;font-weight:700;color:${askFarg};margin-top:6px">${askRisk === "ingen" ? "Ingen risk" : askRisk.charAt(0).toUpperCase() + askRisk.slice(1) + " risk"}</div></div>
-    <div><div class="kortrubrik">${ikon("sol")} UV-index</div>
-      <div class="kond num" style="font-size:28px;font-weight:700;margin-top:6px">${tal(uv, "", 0)}</div>
-      <div class="liten">${esc(uvText)}</div></div>
-  </div>`;
-
-  // Isläge för skoter, skidor och fiske på vintern
-  if (isData && (VINTER.includes(aktivitet) || aktivitet === "Fiske")) h += isHtml(isBedomning(isData));
-
-  // Lössnö-index för skoter och skidor
+  // Snöhistorik och snökarta
   if (VINTER.includes(aktivitet)) {
-    const ref = arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`);
-    h += lavinHtml(huvud, ref);
-    h += lossnoHtml(lossnoIndex(huvud, ref), arIdag, forsta);
     h += snohistorikHtml(huvud, i0);
     kartDag = { forsta, arIdag };
     h += `<div class="kort" id="sno-karta-kort">
@@ -1701,9 +1713,25 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
     </div>`;
   }
 
+  // Isläge för skoter, skidor och fiske på vintern
+  if (isData && (VINTER.includes(aktivitet) || aktivitet === "Fiske")) h += isHtml(isBedomning(isData));
+
+  // Åska och UV
+  const cape = maxv(urval.flatMap(i => huvud.hourly.cape.filter((_, j) => huvud.hourly.time[j].startsWith(tider[i]))));
+  const askRisk = kod >= 95 ? "hög" : arTal(cape) && cape > 800 ? "medel" : arTal(cape) && cape > 300 ? "låg" : "ingen";
+  const askFarg = { hög: "var(--fara)", medel: "var(--boj)", låg: "var(--gran)", ingen: "var(--gran)" }[askRisk];
+  const uvText = !arTal(uv) ? "" : uv < 3 ? "Låg" : uv < 6 ? "Måttlig" : uv < 8 ? "Hög, smörj in dig" : "Mycket hög";
+  if (askRisk !== "ingen" || (arTal(uv) && uv >= 3)) h += `<div class="kort tva">
+    <div><div class="kortrubrik">${ikon("aska")} Åska</div>
+      <div class="kond" style="font-size:28px;font-weight:700;color:${askFarg};margin-top:6px">${askRisk === "ingen" ? "Ingen risk" : askRisk.charAt(0).toUpperCase() + askRisk.slice(1) + " risk"}</div></div>
+    <div><div class="kortrubrik">${ikon("sol")} UV-index</div>
+      <div class="kond num" style="font-size:28px;font-weight:700;margin-top:6px">${tal(uv, "", 0)}</div>
+      <div class="liten">${esc(uvText)}</div></div>
+  </div>`;
+
   // Snö
   const vinterTid = new Date().getMonth() + 1 >= 10 || new Date().getMonth() + 1 <= 5;
-  if (VINTER.includes(aktivitet) || (vinterTid && arTal(snoNu) && snoNu > 0.01)) {
+  if (!VINTER.includes(aktivitet) && vinterTid && arTal(snoNu) && snoNu > 0.01) {
     const cm = arTal(snoNu) ? snoNu * 100 : null;
     const sb = cm && cm >= 2 ? snoBedomning(huvud, i0) : null;
     const rF = sb ? { låg: "var(--gran)", medel: "var(--boj)", hög: "var(--fara)" }[sb.risk] : "var(--dim)";
@@ -1831,7 +1859,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
   // Länkar för det som inte går att hämta direkt
   const lankar = [];
   if (vatten) lankar.push(lankKnapp(`https://www.marinetraffic.com/en/ais/home/centerx:${p.longitude.toFixed(3)}/centery:${p.latitude.toFixed(3)}/zoom:11`, "Fartyg i närheten"));
-  if (aktivitet === "Snöskoter") lankar.push(lankKnapp("https://www.skoterleder.org", "Skoterleder"), lankKnapp("https://skridskonet.se", "Isläge"));
+  if (aktivitet === "Snöskoter") lankar.push(lankKnapp("https://www.skoterleder.org", "Skoterleder"), ...(isData ? [] : [lankKnapp("https://skridskonet.se", "Isläge")]));
   if (aktivitet === "Skidor") lankar.push(lankKnapp("https://lavinprognoser.se", "Lavinprognoser"));
   if (aktivitet === "Fiske" && vinterTid) lankar.push(lankKnapp("https://skridskonet.se", "Isläge"));
   if (lankar.length) h += `<div class="sektion"><div style="font-weight:600">Kolla också</div><div class="lankar">${lankar.join("")}</div></div>`;
@@ -1944,6 +1972,15 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "1.9", datum: "2026-12-15", andringar: [
+    "Rättat: segling, båttur, wakeboard och vattenskoter kunde få högt betyg i minusgrader. Nu sänks betyget när det är för kallt.",
+    "Rättat: segelvädret försvann på kvällen. Efter kl. 21 visas morgondagen.",
+    "Rättat: \"Bästa tiden\" säger nu imorgon när de bästa timmarna är nästa dag.",
+    "För skoter och skidor ligger lössnö-indexet och lavinrisken nu direkt under betyget, och det dubbla snökortet med andra siffror är borta.",
+    "Kortet för åska och UV visas bara när det finns risk för åska eller UV-index är 3 eller högre.",
+    "Rättat: hela prognosen kunde försvinna om vädertjänsten svarade utan uppgifter till isläget.",
+    "Rättat: om vädertjänsten skickar en prognos utan värden visar appen inte längre ett betyg som inte bygger på något.",
+  ] },
   { nr: "1.8", datum: "2026-12-15", andringar: [
     "Snöhistorik: snödjup och nysnö senaste veckan och de närmaste dagarna i en graf, med en sammanfattning om snön byggs upp eller smälter.",
     "Isläge på sjöarna för snöskoter, skidor och fiske på vintern: en uppskattning från köldsumman och varning efter töväder. Den säger aldrig att isen bär.",
