@@ -1,6 +1,6 @@
 // Alla aktiviteter x alla dagar x ljust/mörkt: JS-fel, NaN/undefined och sidscroll i sidled.
 const { chromium } = require("playwright"); const { M, rutter, rapport, BAS } = require("./hjalp.js");
-const AKT = ["Snöskoter", "Skidor", "Båttur", "Vattenskoter", "Wakeboard", "Segling", "Fiske", "Jobba utomhus", "Hundpromenad"];
+const AKT = ["Bara vädret", "Snöskoter", "Skidor", "Båttur", "Vattenskoter", "Wakeboard", "Segling", "Fiske", "Jobba utomhus", "Hundpromenad"];
 const PER = ["Idag", "Imorgon", "Helgen", "7 dagar"];
 (async () => {
   const b = await chromium.launch(); const problem = [];

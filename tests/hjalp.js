@@ -4,7 +4,7 @@ const LDIR = path.join(__dirname, ".leaflet/package/dist/");
 const BAS = process.env.VK_URL || "http://localhost:8765/";
 async function rutter(ctx, svar = {}) {
   await ctx.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet/, r => { const css = r.request().url().endsWith(".css"); r.fulfill({ status: 200, contentType: css ? "text/css" : "application/javascript", body: fs.readFileSync(LDIR + (css ? "leaflet.css" : "leaflet.js")) }); });
-  await ctx.route(/tile\.openstreetmap\.org|opentopomap/, r => r.abort());
+  await ctx.route(/tile\.openstreetmap\.org|opentopomap|arcgisonline/, r => r.abort());
   await ctx.route(/open-meteo\.com|smhi\.se|swpc|fonts\.g/, r => {
     const u = r.request().url(); if (/fonts/.test(u)) return r.abort();
     if (u.includes("hourly=snowfall,temperature_2m,wind_speed_10m,snow_depth")) { const n = new URL(u).searchParams.get("latitude").split(",").length; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(Array.from({ length: n }, (_, k) => ({ elevation: k % 7 > 4 ? 0 : 200, hourly: M.huvud().hourly }))) }); }
