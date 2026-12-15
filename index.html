@@ -58,7 +58,7 @@ h1 { font: 700 40px/1 var(--display); margin: 0; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--gran); outline-offset: 2px; }
 
-.vaxel { display: grid; grid-template-columns: 1fr 1fr; background: var(--kort); border: 1px solid var(--linje); border-radius: 999px; padding: 4px; margin-bottom: 22px; }
+.vaxel { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--kort); border: 1px solid var(--linje); border-radius: 999px; padding: 4px; margin-bottom: 22px; }
 .vaxel button { border: 0; background: transparent; padding: 9px; border-radius: 999px; font-weight: 600; cursor: pointer; }
 .vaxel button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
 
@@ -143,6 +143,21 @@ button { font: inherit; color: inherit; }
 .hint { display: flex; gap: 10px; align-items: flex-start; background: var(--kort); border: 1px solid var(--linje); border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-bottom: 18px; }
 .hint button { margin-left: auto; border: 0; background: transparent; color: var(--dim); cursor: pointer; padding: 0 4px; font-size: 16px; }
 .topp { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vaxel button { position: relative; }
+.prick { position: absolute; top: 7px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--boj-ljus); }
+.uppdaterad { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--gron-bg); color: var(--gran); border-radius: 12px; padding: 12px 14px; font-size: 15px; margin-bottom: 18px; }
+.uppdaterad button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 15px; padding: 0; }
+.uppdaterad .visa { text-decoration: underline; font-weight: 600; }
+.uppdaterad .stang { margin-left: auto; color: var(--dim); font-size: 16px; padding: 0 4px; }
+.version { display: flex; flex-direction: column; gap: 8px; padding-block: 18px; border-top: 1px solid var(--linje); }
+.version:first-of-type { border-top: 0; padding-top: 4px; }
+.version-topp { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.version-nr { font: 700 30px/1 var(--display); }
+.version-ny { font-size: 12px; font-weight: 600; background: var(--boj-ljus); color: #1F3A44; border-radius: 999px; padding: 2px 8px; }
+.version ul { margin: 0; padding-left: 20px; line-height: 1.5; }
+.version li + li { margin-top: 4px; }
+.fot { margin-top: 28px; font-size: 13px; color: var(--dim); text-align: center; }
+.fot button { border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -163,6 +178,13 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   <div class="vaxel" role="tablist">
     <button id="flik-vader" role="tab" aria-selected="true">Väder</button>
     <button id="flik-hamn" role="tab" aria-selected="false">Båthamn</button>
+    <button id="flik-nytt" role="tab" aria-selected="false">Nytt<span class="prick" id="nytt-prick" hidden></span></button>
+  </div>
+
+  <div class="uppdaterad" id="uppdaterad" role="status" hidden>
+    <span id="uppdaterad-text"></span>
+    <button class="visa" id="uppdaterad-visa">Se vad som är nytt</button>
+    <button class="stang" id="uppdaterad-stang" aria-label="Stäng">✕</button>
   </div>
 
   <!-- VÄDER -->
@@ -207,6 +229,17 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
     <button class="huvudknapp" id="hamnsok">Visa hamnen</button>
     <div id="hamnresultat" class="stack"></div>
   </section>
+
+  <!-- NYTT I APPEN -->
+  <section id="vy-nytt" class="stack" hidden>
+    <div>
+      <h2 class="kond" style="font-size:32px;margin:0">Nytt i appen</h2>
+      <p class="dim" style="margin:6px 0 0">Det här har ändrats i varje version. Senaste överst.</p>
+    </div>
+    <div id="versioner"></div>
+  </section>
+
+  <p class="fot">Väderkoll <span id="fot-version"></span>. <button id="fot-nytt">Vad är nytt?</button></p>
 </div>
 
 <script>
@@ -1036,12 +1069,75 @@ $("hamnstjarna").onclick = async () => {
   if (!finns && !p) { try { p = (await sokPlats(namn))[0]; valdHamn = p; } catch (e) { p = null; } }
   sparHamnar.vaxla(p);
 };
-for (const [flik, vy] of [["flik-vader", "vy-vader"], ["flik-hamn", "vy-hamn"]]) {
-  $(flik).onclick = () => {
-    $("flik-vader").setAttribute("aria-selected", flik === "flik-vader"); $("flik-hamn").setAttribute("aria-selected", flik === "flik-hamn");
-    $("vy-vader").hidden = vy !== "vy-vader"; $("vy-hamn").hidden = vy !== "vy-hamn";
-  };
+// ---------- Versioner ----------
+// Lägg till en ny rad överst här vid varje ändring av appen.
+const VERSIONER = [
+  { nr: "1.2", datum: "2026-12-15", andringar: [
+    "Ny flik, Nytt, som visar vad som har ändrats i varje version.",
+    "Appen säger till när den har uppdaterats.",
+    "Ändringar når appen på hemskärmen snabbare.",
+  ] },
+  { nr: "1.1", datum: "2026-12-14", andringar: [
+    "Senaste prognosen sparas och visas direkt när appen öppnas, även utan täckning.",
+    "Raden \"Uppdaterad\" visar hur gammal prognosen är. Den blir gul efter 3 timmar och röd efter 12.",
+    "SMHI:s varningar visas för platsen du har valt.",
+    "Betyget för aktiviteten sänks när SMHI har en varning.",
+    "Appen kan läggas på hemskärmen med egen ikon och startar som en riktig app.",
+    "Rättat: jämförelsen mellan vädermodellerna kunde visa fel dag.",
+  ] },
+  { nr: "1.0", datum: "2026-10-23", andringar: [
+    "Första versionen som hämtar vädret direkt från sex vädermodeller: YR, ECMWF, DWD, DMI, UK Met Office och NOAA.",
+    "Betyg och tips för aktiviteten, veckans bästa dag, snö, vattentemperatur, vågor, vattenstånd, åska, UV och norrsken.",
+    "Exakta soltider, sparade platser och läget Båthamn.",
+  ] },
+];
+const AKTUELL = VERSIONER[0].nr;
+const versionDatum = iso => new Date(iso + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" });
+
+function ritaVersioner() {
+  const sedd = lagra.get("vk-sedd-version", null);
+  $("versioner").innerHTML = VERSIONER.map((v, i) => `<article class="version">
+    <div class="version-topp">
+      <span class="version-nr">${esc(v.nr)}</span>
+      <span class="dim">${esc(versionDatum(v.datum))}</span>
+      ${i === 0 ? `<span class="version-ny">Du har den här</span>` : ""}
+    </div>
+    <ul>${v.andringar.map(a => `<li>${esc(a)}</li>`).join("")}</ul>
+  </article>`).join("");
+  $("fot-version").textContent = AKTUELL;
+  $("nytt-prick").hidden = sedd === AKTUELL;
 }
+
+const FLIKAR = { vader: "vy-vader", hamn: "vy-hamn", nytt: "vy-nytt" };
+function visaFlik(namn) {
+  for (const [f, vy] of Object.entries(FLIKAR)) {
+    $("flik-" + f).setAttribute("aria-selected", f === namn);
+    $(vy).hidden = f !== namn;
+  }
+  if (namn === "nytt") {
+    lagra.set("vk-sedd-version", AKTUELL);
+    $("nytt-prick").hidden = true;
+    $("uppdaterad").hidden = true;
+  }
+  window.scrollTo(0, 0);
+}
+for (const f of Object.keys(FLIKAR)) $("flik-" + f).onclick = () => visaFlik(f);
+$("fot-nytt").onclick = () => visaFlik("nytt");
+$("uppdaterad-visa").onclick = () => visaFlik("nytt");
+$("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set("vk-sedd-version", AKTUELL); $("nytt-prick").hidden = true; };
+
+// Säg till när appen har uppdaterats sedan förra gången. Första gången någon öppnar appen
+// räknas som att de redan har senaste versionen.
+(() => {
+  const sedd = lagra.get("vk-sedd-version", null);
+  const forsta = !lagra.get("vk-platser", []).length && !lagra.get("vk-cache", null) && sedd === null;
+  if (forsta) { lagra.set("vk-sedd-version", AKTUELL); }
+  else if (sedd !== AKTUELL) {
+    $("uppdaterad-text").textContent = `Appen har uppdaterats till version ${AKTUELL}.`;
+    $("uppdaterad").hidden = false;
+  }
+  ritaVersioner();
+})();
 aktivitet = lagra.get("vk-akt", aktivitet);
 if (!AKTIVITETER.includes(aktivitet)) aktivitet = "Båttur";
 const forstaSparad = lagra.get("vk-platser", [])[0];
