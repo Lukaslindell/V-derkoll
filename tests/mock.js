@@ -1,6 +1,10 @@
-// Bygger fejkdata som liknar vädertjänsternas svar
+// Bygger fejkdata som liknar vädertjänsternas svar. Tiderna är i svensk tid, som hos Open-Meteo.
+// globalThis.MOCK_NU kan sättas till en annan tidpunkt (ms) för att testa t.ex. sommar eller en lördag.
+const nuMs = () => globalThis.MOCK_NU ?? Date.now();
 function datum(d) { return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" }); }
-function dagar(past, antal) { const ut = []; const b = new Date(); b.setDate(b.getDate() - past); for (let i = 0; i < antal; i++) { const d = new Date(b); d.setDate(d.getDate() + i); ut.push(datum(d)); } return ut; }
+const SV = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function svText(d) { const p = {}; for (const x of SV.formatToParts(d)) p[x.type] = x.value; return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; }
+function dagar(past, antal) { const ut = []; const b = new Date(nuMs()); b.setDate(b.getDate() - past); for (let i = 0; i < antal; i++) { const d = new Date(b); d.setDate(d.getDate() + i); ut.push(datum(d)); } return ut; }
 function timmar(ds) { const t = []; ds.forEach(d => { for (let h = 0; h < 24; h++) t.push(`${d}T${String(h).padStart(2, "0")}:00`); }); return t; }
 exports.huvud = () => {
   const ds = dagar(7, 16), n = ds.length, f = (a, s = 3) => Array.from({ length: n }, (_, i) => a + (i % s));
@@ -9,7 +13,7 @@ exports.huvud = () => {
     elevation: globalThis.MOCK_HOJD ?? 20,
     current: { temperature_2m: -6, apparent_temperature: -11, wind_speed_10m: 4, wind_gusts_10m: 9, weather_code: 3 },
     hourly: (() => {
-      const nu = Date.now(), alder = t => (nu - new Date(t).getTime()) / 3600e3;
+      const nu = nuMs(), alder = t => (nu - new Date(t).getTime()) / 3600e3;
       const tt = globalThis.MOCK_TO ? ht.map(t => (alder(t) > 40 && alder(t) < 50 ? 2 : -9)) : ht.map(t => -9 + 3 * Math.sin((+t.slice(11, 13) - 9) / 24 * 2 * Math.PI));
       return { time: ht, snow_depth: ht.map((t, k) => 0.30 + 0.12 * Math.min(1, k / (ht.length * 0.5))), cloud_cover: ht.map(() => 30), cape: ht.map(() => 0), temperature_2m: tt,
         apparent_temperature: tt.map(x => x - 5), weather_code: ht.map(t => (alder(t) > 12 && alder(t) < 36 ? 73 : 2)),
@@ -31,25 +35,23 @@ exports.modeller = (url) => {
 exports.hav = () => { const ds = dagar(0, 9), ht = timmar(ds); return { daily: { time: ds, wave_height_max: ds.map(() => 0.5) }, hourly: { time: ht, wave_height: ht.map(() => 0.4), sea_surface_temperature: ht.map(() => 3.1), sea_level_height_msl: ht.map(() => -0.08) } }; };
 exports.geo = () => ({ results: [{ name: "Köpmanholmen", latitude: 63.1667, longitude: 18.5667, admin1: "Västernorrland", admin2: "Örnsköldsvik", country: "Sverige", country_code: "SE" }] });
 exports.varningar = () => {
-  const start = new Date(Date.now() - 3600e3).toISOString(), slut = new Date(Date.now() + 20 * 3600e3).toISOString();
+  const start = new Date(nuMs() - 3600e3).toISOString(), slut = new Date(nuMs() + 20 * 3600e3).toISOString();
   return [
     { id: 1, event: { sv: "Vind", en: "Wind", code: "WIND" }, warningAreas: [{ warningLevel: { code: "ORANGE", sv: "Orange", en: "Orange" }, eventDescription: { sv: "Mycket kraftiga vindbyar", en: "Very strong gusts" }, areaName: { sv: "Höga kusten" }, approximateStart: start, approximateEnd: slut,
       area: { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [[[18.0, 62.8], [19.2, 62.8], [19.2, 63.5], [18.0, 63.5], [18.0, 62.8]]] } }] } }] },
     { id: 2, event: { sv: "Snö", code: "SNOW" }, warningAreas: [{ warningLevel: { code: "YELLOW" }, eventDescription: { sv: "Snöfall" }, areaName: { sv: "Skåne" }, approximateStart: start, approximateEnd: slut,
       area: { type: "Feature", geometry: { type: "Polygon", coordinates: [[[12.5, 55.3], [14.5, 55.3], [14.5, 56.5], [12.5, 56.5], [12.5, 55.3]]] } } }] },
-    { id: 3, event: { sv: "Gammal" }, warningAreas: [{ warningLevel: { code: "RED" }, eventDescription: { sv: "Ska inte synas" }, approximateEnd: new Date(Date.now() - 3600e3).toISOString(),
+    { id: 3, event: { sv: "Gammal" }, warningAreas: [{ warningLevel: { code: "RED" }, eventDescription: { sv: "Ska inte synas" }, approximateEnd: new Date(nuMs() - 3600e3).toISOString(),
       area: { type: "Feature", geometry: { type: "Polygon", coordinates: [[[18.0, 62.8], [19.2, 62.8], [19.2, 63.5], [18.0, 63.5], [18.0, 62.8]]] } } }] },
   ];
 };
-exports.kp = () => { const r = [["time_tag", "kp", "observed", "noaa_scale"]]; for (let h = -6; h < 30; h += 3) { const d = new Date(Date.now() + h * 3600e3); r.push([d.toISOString().slice(0, 19).replace("T", " "), "3.67", "predicted", null]); } return r; };
+exports.kp = () => { const r = [["time_tag", "kp", "observed", "noaa_scale"]]; for (let h = -6; h < 30; h += 3) { const d = new Date(nuMs() + h * 3600e3); r.push([d.toISOString().slice(0, 19).replace("T", " "), "3.67", "predicted", null]); } return r; };
 
 exports.kvart = () => {
-  const b = new Date(); b.setMinutes(Math.floor(b.getMinutes() / 15) * 15 - 15, 0, 0);
+  const b = Math.floor(nuMs() / 900e3) * 900e3 - 900e3; // senaste hela kvarten, minus en
   const time = [], precipitation = [], snowfall = [], temperature_2m = [];
   for (let k = 0; k < 27; k++) {
-    const d = new Date(b.getTime() + k * 15 * 60e3);
-    const p = n => String(n).padStart(2, "0");
-    time.push(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`);
+    time.push(svText(new Date(b + k * 900e3)));
     const pa = k >= 3 && k <= 9 ? 0.3 : 0;
     precipitation.push(pa); snowfall.push(pa ? 0.2 : 0); temperature_2m.push(-3);
   }

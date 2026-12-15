@@ -1,7 +1,7 @@
 {
   "name": "Väderkoll",
   "short_name": "Väderkoll",
-  "description": "Sex vädermodeller vägda till en prognos, anpassad efter vad du ska göra.",
+  "description": "Vädret från flera vädermodeller, jämfört och anpassat efter vad du ska göra.",
   "lang": "sv",
   "start_url": "./",
   "scope": "./",

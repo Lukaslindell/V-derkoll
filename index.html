@@ -23,6 +23,7 @@
   --gul-bg: #FFF4D1; --gul-fg: #7A5800; --gron-bg: #E3ECE8; --rod-bg: #F6E0E0;
   --regn: #2F5D80; --snofarg: #7FA9BC;
   --orange-bg: #FFE3CC; --orange-fg: #8A3E00;
+  --gran-fg: #FFFFFF; --regn-fg: #FFFFFF;
   --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --text: 'Barlow', system-ui, -apple-system, sans-serif;
   color-scheme: light;
@@ -34,6 +35,7 @@
   --gul-bg: #3A3216; --gul-fg: #F1D27A; --gron-bg: #1D3A31; --rod-bg: #3E2222;
   --regn: #6FA6CC; --snofarg: #B5D3E0;
   --orange-bg: #43291A; --orange-fg: #F4B27A;
+  --gran-fg: #0F1D22; --regn-fg: #0F1D22;
   color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #0F1D22; --kort: #172A31; --fg: #E4ECEE; --dim: #93A6AD; --linje: #2A4049;
@@ -42,6 +44,7 @@
   --gul-bg: #3A3216; --gul-fg: #F1D27A; --gron-bg: #1D3A31; --rod-bg: #3E2222;
   --regn: #6FA6CC; --snofarg: #B5D3E0;
   --orange-bg: #43291A; --orange-fg: #F4B27A;
+  --gran-fg: #0F1D22; --regn-fg: #0F1D22;
   color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -74,15 +77,17 @@ button { font: inherit; color: inherit; }
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .sparad { display: flex; align-items: center; border: 1px solid var(--linje); background: var(--kort); border-radius: 999px; font-size: 14px; }
 .sparad button { border: 0; background: transparent; cursor: pointer; padding: 10px 6px 10px 16px; min-height: 44px; font-size: 16px; }
-.sparad button + button { padding: 6px 10px 6px 4px; color: var(--dim); }
+.sparad button + button { padding: 6px 12px 6px 6px; min-width: 44px; color: var(--dim); }
+.sparad { max-width: 100%; }
+.sparad button:first-child { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .traffar { display: flex; flex-direction: column; background: var(--kort); border: 1px solid var(--linje); border-radius: 10px; margin-top: 6px; overflow: hidden; }
-.traffar button { border: 0; background: transparent; text-align: left; padding: 10px 12px; cursor: pointer; border-top: 1px solid var(--linje); }
+.traffar button { border: 0; background: transparent; text-align: left; padding: 12px; min-height: 48px; font-size: 16px; cursor: pointer; border-top: 1px solid var(--linje); overflow-wrap: anywhere; }
 .traffar button:first-child { border-top: 0; }
 
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--linje); border-radius: 10px; overflow: hidden; background: var(--kort); }
 .seg button { border: 0; border-left: 1px solid var(--linje); background: transparent; padding: 14px 2px; min-height: 52px; cursor: pointer; font-size: 17px; }
 .seg button:first-child { border-left: 0; }
-.seg button[aria-pressed="true"] { background: var(--gran); color: #fff; }
+.seg button[aria-pressed="true"] { background: var(--gran); color: var(--gran-fg); font-weight: 600; }
 
 .huvudknapp { width: 100%; margin-top: 22px; padding: 18px; min-height: 58px; font-size: 19px; font-weight: 600; border-radius: 10px; border: 0; background: var(--fg); color: var(--bg); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .huvudknapp:disabled { opacity: .6; cursor: wait; }
@@ -118,8 +123,8 @@ button { font: inherit; color: inherit; }
 .b-dal { background: var(--rod-bg); color: var(--fara); }
 
 .lankar { display: flex; flex-wrap: wrap; gap: 8px; }
-.lankar a { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--linje); color: var(--fg); text-decoration: none; background: var(--kort); }
-.storlank { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border-radius: 10px; background: var(--gran); color: #fff; text-decoration: none; font-weight: 600; font-size: 16px; }
+.lankar a { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; padding: 10px 14px; min-height: 44px; border-radius: 999px; border: 1px solid var(--linje); color: var(--fg); text-decoration: none; background: var(--kort); }
+.storlank { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border-radius: 10px; background: var(--gran); color: var(--gran-fg); text-decoration: none; font-weight: 600; font-size: 16px; min-height: 52px; }
 
 .meddelande { border-radius: 10px; padding: 12px 14px; font-size: 15px; }
 .m-fel { background: var(--rod-bg); color: var(--fara); }
@@ -132,9 +137,10 @@ button { font: inherit; color: inherit; }
 .stampel.s-gul { background: var(--gul-bg); color: var(--gul-fg); border-color: transparent; }
 .stampel.s-rod { background: var(--rod-bg); color: var(--fara); border-color: transparent; }
 .stampel .snurr { width: 14px; height: 14px; }
-.stampel button { margin-left: auto; border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font-size: 14px; padding: 0; }
+.stampel button { margin-left: auto; border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font-size: 15px; padding: 8px 6px; min-height: 44px; margin-block: -8px; }
 .varning { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.4; }
 .varning b { display: block; font-size: 16px; }
+.varning > span { min-width: 0; }
 .varning a { color: inherit; }
 .v-YELLOW { background: var(--gul-bg); color: var(--gul-fg); }
 .v-ORANGE { background: var(--orange-bg); color: var(--orange-fg); }
@@ -142,16 +148,16 @@ button { font: inherit; color: inherit; }
 .v-MESSAGE { background: var(--kort); border: 1px solid var(--linje); color: var(--fg); }
 .okrad { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--gran); }
 .okrad .dim { color: var(--dim); }
-.installknapp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--linje); background: var(--kort); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.installknapp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--linje); background: var(--kort); border-radius: 999px; padding: 10px 16px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer; }
 .hint { display: flex; gap: 10px; align-items: flex-start; background: var(--kort); border: 1px solid var(--linje); border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-bottom: 18px; }
-.hint button { margin-left: auto; border: 0; background: transparent; color: var(--dim); cursor: pointer; padding: 0 4px; font-size: 16px; }
+.hint button { margin: -10px -10px -10px auto; border: 0; background: transparent; color: var(--dim); cursor: pointer; padding: 0; min-width: 44px; min-height: 44px; font-size: 18px; flex: none; }
 .topp { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .vaxel button { position: relative; }
 .prick { position: absolute; top: 7px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--boj-ljus); }
 .uppdaterad { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--gron-bg); color: var(--gran); border-radius: 12px; padding: 12px 14px; font-size: 15px; margin-bottom: 18px; }
-.uppdaterad button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 15px; padding: 0; }
+.uppdaterad button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 16px; padding: 8px 4px; min-height: 44px; margin-block: -8px; }
 .uppdaterad .visa { text-decoration: underline; font-weight: 600; }
-.uppdaterad .stang { margin-left: auto; color: var(--dim); font-size: 16px; padding: 0 4px; }
+.uppdaterad .stang { margin-left: auto; color: var(--dim); font-size: 18px; padding: 0; min-width: 44px; margin-right: -8px; }
 .version { display: flex; flex-direction: column; gap: 8px; padding-block: 18px; border-top: 1px solid var(--linje); }
 .version:first-of-type { border-top: 0; padding-top: 4px; }
 .version-topp { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -160,7 +166,7 @@ button { font: inherit; color: inherit; }
 .version ul { margin: 0; padding-left: 20px; line-height: 1.5; }
 .version li + li { margin-top: 4px; }
 .fot { margin-top: 28px; font-size: 13px; color: var(--dim); text-align: center; }
-.fot button { border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; }
+.fot button { border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font-size: 15px; padding: 10px 6px; min-height: 44px; }
 .timmar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
 .timme { flex: none; width: 64px; scroll-snap-align: start; text-align: center; background: var(--kort); border: 1px solid var(--linje); border-radius: 10px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .timme.mork { background: transparent; border-style: dashed; color: var(--dim); }
@@ -182,16 +188,17 @@ button { font: inherit; color: inherit; }
 .lae-lista { display: flex; flex-direction: column; margin-top: 14px; border-top: 1px solid var(--linje); }
 .lae-rad { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linje); }
 .lae-rad .namn { flex: 1; min-width: 0; }
-.lae-rad .namn b { display: block; }
+.lae-rad .namn b { display: block; overflow-wrap: anywhere; }
 .chip-status { flex: none; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
 .lnk { border: 0; background: transparent; color: var(--dim); text-decoration: underline; cursor: pointer; font-size: 16px; padding: 10px 4px; min-height: 44px; }
 .knapp2 { border: 1px solid var(--fg); background: transparent; color: var(--fg); border-radius: 999px; padding: 12px 20px; min-height: 48px; font-size: 17px; font-weight: 600; cursor: pointer; }
 .knapp2.fylld { background: var(--fg); color: var(--bg); }
+.knapp2:disabled { opacity: .5; cursor: wait; }
 .lae-form { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--bg); display: flex; flex-direction: column; gap: 12px; }
 .lae-form input { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--linje); border-radius: 10px; background: var(--kort); color: var(--fg); }
 .kompass-val { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 48px); gap: 6px; justify-content: center; }
 .kompass-val button { border: 1px solid var(--linje); background: var(--kort); color: var(--fg); border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 15px; }
-.kompass-val button[aria-pressed="true"] { background: var(--regn); color: #fff; border-color: var(--regn); }
+.kompass-val button[aria-pressed="true"] { background: var(--regn); color: var(--regn-fg); border-color: var(--regn); }
 .kompass-val .mitt { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); text-align: center; line-height: 1.2; }
 .vaxel button { padding-inline: 2px; font-size: 15px; }
 .skala { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
@@ -203,6 +210,8 @@ button { font: inherit; color: inherit; }
 .tur { display: flex; flex-direction: column; gap: 4px; padding-block: 12px; border-top: 1px solid var(--linje); }
 .tur:first-child { border-top: 0; }
 .tur-topp { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.tur-topp b { min-width: 0; overflow-wrap: anywhere; }
+.tur-topp span { flex: none; }
 .jamfor { display: flex; gap: 14px; font-size: 14px; }
 .larde { font-size: 14px; color: var(--dim); margin-top: 10px; }
 .aktkort .larde { color: var(--morkt-dim); }
@@ -215,7 +224,7 @@ button { font: inherit; color: inherit; }
 .aktkort-knappar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
 .dela-ruta { margin-top: 12px; }
 .dela-ruta textarea { width: 100%; min-height: 150px; font: 14px/1.45 var(--text); padding: 10px; border-radius: 10px; border: 1px solid var(--linje); background: var(--kort); color: var(--fg); }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; z-index: 20; max-width: calc(100% - 32px); text-align: center; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; z-index: 60; max-width: calc(100% - 32px); text-align: center; }
 .snohist { margin-top: 14px; }
 .snohist svg { display: block; width: 100%; height: 90px; }
 .snohist .staplar, .snohist .dagar { display: grid; gap: 2px; }
@@ -247,7 +256,7 @@ button { font: inherit; color: inherit; }
 .mk-hjalp:empty { display: none; }
 body.har-helskarm .mk-hjalp:not(:empty) { position: fixed; left: 12px; right: 12px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); z-index: 41; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .mk-etikett { background: rgba(255,255,255,.85); border: 0; box-shadow: none; font-weight: 600; font-size: 13px; color: #1F3A44; padding: 2px 6px; }
-.mk-hjalp button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mk-hjalp button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 999px; padding: 8px 16px; min-height: 44px; font-size: 16px; font-weight: 600; cursor: pointer; }
 .mk-form { display: flex; flex-direction: column; gap: 12px; }
 .mk-form input, .mk-form select, .mk-form textarea, .backup textarea { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--linje); border-radius: 10px; background: var(--bg); color: var(--fg); width: 100%; margin-top: 6px; }
 .mk-form textarea { min-height: 90px; resize: vertical; }
@@ -255,41 +264,54 @@ body.har-helskarm .mk-hjalp:not(:empty) { position: fixed; left: 12px; right: 12
 .mk-rad:first-child { border-top: 0; }
 .mk-prick { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 4px; }
 .mk-rad .namn { flex: 1; min-width: 0; }
-.mk-rad .namn b { display: block; }
+.mk-rad .namn b { display: block; overflow-wrap: anywhere; }
 .mk-rad .anteckning { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; margin-top: 2px; }
-.mk-knappar { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.mk-knappar { display: flex; gap: 4px 10px; flex-wrap: wrap; margin-top: 4px; }
+.mk-knappar .lnk { padding: 10px 6px; min-width: 44px; }
+.mk-knappar { margin-left: -6px; }
 .popup-knappar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .popup-knappar button { border: 0; background: transparent; color: #1F5FD1; text-decoration: underline; cursor: pointer; padding: 10px 2px; min-height: 44px; font: inherit; font-size: 16px; }
-.backup summary { cursor: pointer; font-weight: 600; }
+.backup summary { cursor: pointer; font-weight: 600; padding-block: 10px; }
 .backup textarea { min-height: 100px; font-size: 13px; }
 .bilder { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin-top: 6px; }
 .bilder figure { margin: 0; position: relative; }
 .bilder img, .rad-bilder img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; background: var(--linje); cursor: pointer; }
-.bilder figure button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; font-size: 14px; }
+.bilder figure button { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; font-size: 18px; }
 .rad-bilder { display: flex; gap: 6px; margin-top: 6px; }
 .rad-bilder img { width: 56px; height: 56px; }
 .popup-bilder { display: flex; gap: 6px; margin-top: 6px; }
 .popup-bilder img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; cursor: pointer; }
 .fil-knapp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--fg); border-radius: 999px; padding: 12px 20px; min-height: 48px; font-size: 17px; font-weight: 600; cursor: pointer; }
 .fil-knapp input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.storbild { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center;
+.storbild { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center;
   padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .storbild img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 .storbild button { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); color: #fff; font-size: 20px; cursor: pointer; }
 .delad { border: 2px dashed var(--regn); }
 body { font-size: 17px; }
 .liten { font-size: 14px; }
-input, select, textarea { min-height: 48px; }
+input:not([type=radio]):not([type=checkbox]), select, textarea { min-height: 48px; }
 #mk-karta .leaflet-bar a, #sno-karta .leaflet-bar a { width: 46px; height: 46px; line-height: 46px; font-size: 24px; }
-.leaflet-control-layers { font-size: 16px; }
-.leaflet-control-layers label { padding: 6px 4px; }
-.leaflet-control-layers-selector { width: 20px; height: 20px; vertical-align: -4px; }
+/* Lagervalet som en rad med tre knappar. .leaflet-container framför, eftersom Leaflets egna stilar laddas senare. */
+.leaflet-container .leaflet-control-layers.leaflet-control-layers-expanded { padding: 3px; border-radius: 999px; }
+.leaflet-container .leaflet-control-layers-base { display: flex; }
+.leaflet-container .leaflet-control-layers-base label { display: flex; align-items: center; min-height: 40px; margin: 0; padding: 0 11px; border-radius: 999px; cursor: pointer; font: 600 15px/1 var(--text); color: #1F3A44; }
+.leaflet-container .leaflet-control-layers-base label:has(input:checked) { background: #1F3A44; color: #fff; }
+.leaflet-container .leaflet-control-layers-selector { position: absolute; opacity: 0; pointer-events: none; margin: 0; }
+.leaflet-container .leaflet-control-layers-base label span { margin: 0; }
+@media (max-width: 400px) { .leaflet-container .leaflet-control-layers-base label { padding: 0 8px; font-size: 14px; } }
 .leaflet-popup-content { font-size: 16px; }
 .kartknapp a { display: flex !important; align-items: center; justify-content: center; color: #1F3A44; text-decoration: none; }
 .kartknapp svg { width: 22px; height: 22px; }
 .helskarm { position: fixed !important; inset: 0; z-index: 40 !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; border: 0 !important; }
 body.har-helskarm { overflow: hidden; }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
+body { overflow-wrap: break-word; }
+.leaflet-popup-content { overflow-wrap: anywhere; }
+#vy-karta .leaflet-container a.leaflet-popup-close-button, #resultat .leaflet-container a.leaflet-popup-close-button { width: 44px; height: 44px; font: 28px/44px var(--text); }
+#vy-karta .leaflet-popup-content, #resultat .leaflet-popup-content { margin: 14px 40px 14px 16px; }
+@media (max-width: 480px) { .skala { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } }
+@media (max-width: 360px) { .vaxel button { font-size: 13px; } .seg button { font-size: 15px; } h1 { font-size: 34px; } }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
 </head>
@@ -299,7 +321,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
     <h1>Väderkoll</h1>
     <button class="installknapp" id="installera" hidden>Installera appen</button>
   </div>
-  <p class="ingress">Sex vädermodeller vägda till en prognos, anpassad efter vad du ska göra.</p>
+  <p class="ingress">Vädret från flera vädermodeller, jämfört och anpassat efter vad du ska göra.</p>
 
   <div class="hint" id="ioshint" hidden>
     <span>Lägg Väderkoll på hemskärmen: tryck på dela-knappen i Safari och välj <b>Lägg till på hemskärmen</b>. Då startar den som en app och fungerar utan täckning.</span>
@@ -307,11 +329,11 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   </div>
 
   <div class="vaxel" role="tablist">
-    <button id="flik-vader" role="tab" aria-selected="true">Väder</button>
-    <button id="flik-karta" role="tab" aria-selected="false">Karta</button>
-    <button id="flik-hamn" role="tab" aria-selected="false">Båthamn</button>
-    <button id="flik-turer" role="tab" aria-selected="false">Turer</button>
-    <button id="flik-nytt" role="tab" aria-selected="false">Nytt<span class="prick" id="nytt-prick" hidden></span></button>
+    <button id="flik-vader" role="tab" aria-controls="vy-vader" aria-selected="true">Väder</button>
+    <button id="flik-karta" role="tab" aria-controls="vy-karta" aria-selected="false">Karta</button>
+    <button id="flik-hamn" role="tab" aria-controls="vy-hamn" aria-selected="false">Båthamn</button>
+    <button id="flik-turer" role="tab" aria-controls="vy-turer" aria-selected="false">Turer</button>
+    <button id="flik-nytt" role="tab" aria-controls="vy-nytt" aria-selected="false">Nytt<span class="prick" id="nytt-prick" hidden></span></button>
   </div>
 
   <div class="uppdaterad" id="uppdaterad" role="status" hidden>
@@ -321,12 +343,12 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   </div>
 
   <!-- VÄDER -->
-  <section id="vy-vader" class="stack">
+  <section id="vy-vader" class="stack" role="tabpanel" aria-labelledby="flik-vader">
     <div>
       <label class="etikett" for="plats">Plats</label>
       <div class="falt">
         <svg class="ik dim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-        <input id="plats" value="Köpmanholmen" autocomplete="off" enterkeyhint="search">
+        <input id="plats" value="Köpmanholmen" autocomplete="off" enterkeyhint="search" maxlength="80">
         <button class="ikonknapp" id="stjarna" aria-label="Spara plats"></button>
       </div>
       <div class="traffar" id="traffar" hidden></div>
@@ -349,12 +371,12 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   </section>
 
   <!-- BÅTHAMN -->
-  <section id="vy-hamn" class="stack" hidden>
+  <section id="vy-hamn" class="stack" role="tabpanel" aria-labelledby="flik-hamn" hidden>
     <div>
       <label class="etikett" for="hamn">Båthamn eller ort vid vattnet</label>
       <div class="falt">
         <svg class="ik dim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 12H2a10 10 0 0 0 20 0h-3M8 10h8"/></svg>
-        <input id="hamn" placeholder="t.ex. Örnsköldsvik" autocomplete="off" enterkeyhint="search">
+        <input id="hamn" placeholder="t.ex. Örnsköldsvik" autocomplete="off" enterkeyhint="search" maxlength="80">
         <button class="ikonknapp" id="hamnstjarna" aria-label="Spara hamn"></button>
       </div>
       <div class="traffar" id="hamntraffar" hidden></div>
@@ -365,7 +387,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   </section>
 
   <!-- MINA PLATSER PÅ KARTAN -->
-  <section id="vy-karta" class="stack" hidden>
+  <section id="vy-karta" class="stack" role="tabpanel" aria-labelledby="flik-karta" hidden>
     <div>
       <h2 class="kond" style="font-size:32px;margin:0">Mina platser</h2>
       <p class="dim" style="margin:6px 0 0">Markera bra skoterområden, båtplatser och fiskeställen och skriv vad som är bra att veta. Allt sparas i telefonen.</p>
@@ -391,7 +413,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
     <details class="kort backup">
       <summary>Säkerhetskopiera dina data</summary>
       <p style="margin:10px 0 0;font-size:15px">Allt i appen sparas bara i den här telefonen. Kopiera en säkerhetskopia och spara den, t.ex. i Anteckningar eller som ett mejl till dig själv, så kan du få tillbaka allt i en ny telefon.</p>
-      <p class="liten dim" style="margin:6px 0 0">Kopian innehåller dina platser och områden, turloggen, sparade platser och hamnar och lä-hittarens platser.</p>
+      <p class="liten dim" style="margin:6px 0 0">Kopian innehåller dina platser och områden, turloggen, sparade platser och hamnar och lä-hittarens platser. Bilderna är för stora för att följa med, de finns bara kvar i den här telefonen.</p>
       <div class="karta-verktyg" style="margin-top:12px"><button class="knapp2 fylld" data-backup-kopiera>Kopiera säkerhetskopia</button></div>
       <label class="etikett" for="backup-in" style="margin-top:16px">Återställ: klistra in en kopia här</label>
       <textarea id="backup-in" placeholder="Klistra in texten från säkerhetskopian"></textarea>
@@ -401,7 +423,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   </section>
 
   <!-- TURLOGG -->
-  <section id="vy-turer" class="stack" hidden>
+  <section id="vy-turer" class="stack" role="tabpanel" aria-labelledby="flik-turer" hidden>
     <div>
       <h2 class="kond" style="font-size:32px;margin:0">Turlogg</h2>
       <p class="dim" style="margin:6px 0 0">Logga hur turen faktiskt blev. Efter tre turer av samma slag börjar appen justera sina betyg efter dig.</p>
@@ -412,7 +434,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   </section>
 
   <!-- NYTT I APPEN -->
-  <section id="vy-nytt" class="stack" hidden>
+  <section id="vy-nytt" class="stack" role="tabpanel" aria-labelledby="flik-nytt" hidden>
     <div>
       <h2 class="kond" style="font-size:32px;margin:0">Nytt i appen</h2>
       <p class="dim" style="margin:6px 0 0">Det här har ändrats i varje version. Senaste överst.</p>
@@ -452,12 +474,46 @@ const medel = a => { const b = a.filter(arTal); return b.length ? b.reduce((x, y
 const maxv = a => { const b = a.filter(arTal); return b.length ? Math.max(...b) : null; };
 const minv = a => { const b = a.filter(arTal); return b.length ? Math.min(...b) : null; };
 const summa = a => { const b = a.filter(arTal); return b.length ? b.reduce((x, y) => x + y, 0) : null; };
+// Sparad data kan vara trasig, t.ex. från en gammal version eller en ändrad säkerhetskopia.
+// Har värdet fel typ används standardvärdet, så att appen aldrig kraschar vid start.
 const lagra = {
-  get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
+  get(k, def) {
+    try {
+      const v = localStorage.getItem(k);
+      if (!v) return def;
+      const x = JSON.parse(v);
+      if (Array.isArray(def)) return Array.isArray(x) ? x : def;
+      if (def && typeof def === "object") return x && typeof x === "object" && !Array.isArray(x) ? x : def;
+      if (def !== null && def !== undefined) return typeof x === typeof def ? x : def;
+      return x ?? def;
+    } catch (e) { return def; }
+  },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
+const har = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const arText = v => typeof v === "string" && v.trim() !== "";
+const okKoord = q => Array.isArray(q) && q.length === 2 && q.every(arTal) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180;
+// Sparade platser, turer och lä-platser: poster som inte går att använda hoppas över
+const okPlats = q => q && typeof q === "object" && arText(q.namn) && arTal(q.lat) && arTal(q.lon);
+const okTur = t => t && typeof t === "object" && arText(t.id) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && arText(t.akt) && typeof t.plats === "string" && arTal(t.betygDin);
+const okLae = q => q && typeof q === "object" && arText(q.namn) && Array.isArray(q.oppen) && q.oppen.length === 8;
+const lasPlatser = nyckel => lagra.get(nyckel, []).filter(okPlats);
 
 function datumStr(d) { return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" }); } // ÅÅÅÅ-MM-DD
+// Vädertjänsterna svarar i svensk tid. Telefonens klocka räknas om till svensk tid,
+// så att "just nu" blir rätt timme även om telefonen står i en annan tidszon.
+const SV_TID = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function svText(ms) { // "ÅÅÅÅ-MM-DDTHH:MM" i svensk tid
+  const p = {}; for (const x of SV_TID.formatToParts(new Date(ms))) p[x.type] = x.value;
+  return `${p.year}-${p.month}-${p.day}T${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
+}
+const svTimme = () => svText(Date.now()).slice(0, 14) + "00"; // timmen just nu, t.ex. "2026-12-15T06:00"
+const svManad = () => +datumStr(new Date()).slice(5, 7);
+function svMs(t) { // "ÅÅÅÅ-MM-DDTHH:MM" i svensk tid till millisekunder
+  const utc = Date.parse(t.slice(0, 16) + ":00Z");
+  for (const tim of [1, 2]) { const ms = utc - tim * 3600e3; if (svText(ms) === t.slice(0, 16)) return ms; } // vintertid, sommartid
+  return utc - 3600e3;
+}
 function etikett(iso) {
   const d = new Date(iso + "T12:00:00");
   const t = d.toLocaleDateString("sv-SE", { weekday: "short", day: "numeric", month: "numeric" });
@@ -572,7 +628,7 @@ function visaTraffar(lista, behallare, valj) {
 // Sparade platser: lagras med koordinater så att samma plats alltid ger samma svar
 function sparLista(nyckel, input, stjarnKnapp, chipBox, onValj) {
   const rita = () => {
-    const lista = lagra.get(nyckel, []);
+    const lista = lasPlatser(nyckel);
     const nu = input.value.trim().toLowerCase();
     const sparad = lista.some(p => p.namn.toLowerCase() === nu);
     stjarnKnapp.className = "ikonknapp" + (sparad ? " pa" : "");
@@ -583,17 +639,17 @@ function sparLista(nyckel, input, stjarnKnapp, chipBox, onValj) {
       const s = document.createElement("span"); s.className = "sparad";
       const a = document.createElement("button"); a.textContent = p.namn; a.onclick = () => { input.value = p.namn; rita(); onValj(p); };
       const x = document.createElement("button"); x.setAttribute("aria-label", "Ta bort " + p.namn); x.textContent = "✕";
-      x.onclick = () => { lagra.set(nyckel, lagra.get(nyckel, []).filter(q => q.namn !== p.namn)); rita(); };
+      x.onclick = () => { lagra.set(nyckel, lasPlatser(nyckel).filter(q => q.namn !== p.namn)); rita(); };
       s.append(a, x); chipBox.appendChild(s);
     });
   };
   return { rita, vaxla(plats) {
-    const lista = lagra.get(nyckel, []);
+    const lista = lasPlatser(nyckel);
     const namn = input.value.trim();
     if (!namn) return;
     const finns = lista.some(p => p.namn.toLowerCase() === namn.toLowerCase());
     if (finns) lagra.set(nyckel, lista.filter(p => p.namn.toLowerCase() !== namn.toLowerCase()));
-    else if (plats) lagra.set(nyckel, [...lista, { namn, lat: plats.latitude, lon: plats.longitude, admin: plats.admin2 || "", admin1: plats.admin1 || "" }]);
+    else if (plats && arTal(plats.latitude) && arTal(plats.longitude)) lagra.set(nyckel, [...lista, { namn, lat: plats.latitude, lon: plats.longitude, admin: plats.admin2 || "", admin1: plats.admin1 || "" }]);
     rita();
   } };
 }
@@ -615,6 +671,16 @@ async function hamtaKvart(lat, lon) {
   }
   return null;
 }
+// Fyller i värden som saknas med tomma värden, så att resten av appen alltid hittar dem
+const DAG_ALLA = [...DAG_VAR.split(","), "precipitation_probability_max", "uv_index_max"];
+const TIM_ALLA = ["snow_depth", "cloud_cover", "cape", ...TIM_VAR.split(",")];
+function fyllData(d) {
+  if (!d?.daily || !Array.isArray(d.daily.time)) throw new Error("ingen dagsdata");
+  if (!d.hourly || !Array.isArray(d.hourly.time)) d.hourly = { time: [] };
+  for (const k of TIM_ALLA) if (!Array.isArray(d.hourly[k])) d.hourly[k] = d.hourly.time.map(() => null);
+  for (const k of DAG_ALLA) if (!Array.isArray(d.daily[k])) d.daily[k] = d.daily.time.map(() => null);
+  return d;
+}
 async function hamtaHuvud(lat, lon) {
   const bas = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=7&forecast_days=9`;
   const varianter = [
@@ -625,10 +691,7 @@ async function hamtaHuvud(lat, lon) {
   let fel;
   for (const url of varianter) {
     try {
-      const d = await hamtaJson(url);
-      d.hourly = d.hourly || { time: [] };
-      for (const k of ["snow_depth", "cloud_cover", "cape", ...TIM_VAR.split(",")]) d.hourly[k] = d.hourly[k] || d.hourly.time.map(() => null);
-      return d;
+      return fyllData(await hamtaJson(url));
     } catch (e) { fel = e; if (e.name === "AbortError" || e instanceof TypeError) break; }
   }
   throw fel;
@@ -666,7 +729,7 @@ async function hamtaKp() {
 
 // ---------- Bedömningar ----------
 function snoBedomning(d, i0) {
-  const tMax = d.daily.temperature_2m_max, tMin = d.daily.temperature_2m_min, snofall = d.daily.snowfall_sum, vind = d.daily.wind_speed_10m_max;
+  const tMax = d.daily.temperature_2m_max || [], tMin = d.daily.temperature_2m_min || [], snofall = d.daily.snowfall_sum || [], vind = d.daily.wind_speed_10m_max || [];
   const forr = [i0 - 3, i0 - 2, i0 - 1].filter(i => i >= 0);
   const toade = forr.some(i => tMax[i] > 0.5);
   const nysno = summa([...forr.slice(-2), i0].map(i => snofall[i])) ?? 0;
@@ -699,7 +762,9 @@ function betygDag(akt, dag) {
       if (akt === "Fiske" && v <= 5) tips.push("Lugnt väder, bra för fiske.");
       break;
     case "Snöskoter":
-      if (!arTal(sno) || sno < 0.15) { p -= 6; tips.push("För lite snö för skotern på de flesta ställen."); } else if (sno < 0.3) { p -= 2; tips.push("Tunt snötäcke, se upp för stenar och stubbar."); }
+      // Saknas snödjupet för platsen sägs det rakt ut, i stället för att appen påstår att det är för lite snö
+      if (!arTal(sno)) tips.push("Snödjupet finns inte för platsen. Kolla själv att det finns snö nog.");
+      else if (sno < 0.15) { p -= 6; tips.push("För lite snö för skotern på de flesta ställen."); } else if (sno < 0.3) { p -= 2; tips.push("Tunt snötäcke, se upp för stenar och stubbar."); }
       if (arTal(tmax) && tmax > 1) { p -= 2; tips.push("Plusgrader, risk för blöt snö och svag is."); }
       if (arTal(tmin) && tmin < -20) { p -= 2; tips.push("Riktigt kallt, skydda ansiktet mot köldskador."); }
       if (v > 10) { p -= 2; tips.push("Blåsigt på kalfjället, sämre sikt i snödrev."); }
@@ -734,6 +799,14 @@ const PACKA = {
   "Jobba utomhus": ["Arbetshandskar", "Regnställ", "Varmt underställ", "Vatten"],
   "Hundpromenad": ["Reflexväst", "Bajspåsar", "Vatten till hunden", "Ficklampa"],
 };
+// Packlistan efter årstid: isfiske mitt i vintern, och ingen ficklampa på sommarens ljusa kvällar
+function packLista(akt) {
+  const m = svManad();
+  if (akt === "Fiske") return m === 12 || m <= 3 ? ["Isdubbar", "Isborr", "Termos", "Fiskekort"]
+    : m === 4 || m >= 10 ? ["Flytväst", "Varma kläder", "Termos", "Fiskekort"] : PACKA.Fiske;
+  if (akt === "Hundpromenad" && m >= 5 && m <= 8) return ["Koppel", "Bajspåsar", "Vatten till hunden", "Fästingskydd"];
+  return PACKA[akt] || null;
+}
 
 // ---------- Rendering ----------
 const matare = (antal, fyllda, farg) => `<div class="mataren">${Array.from({ length: antal }, (_, i) => `<i style="background:${i < fyllda ? farg : "var(--linje)"}"></i>`).join("")}</div>`;
@@ -751,11 +824,15 @@ let sokNr = 0;
 
 const cacheNyckel = p => `${p.latitude.toFixed(3)},${p.longitude.toFixed(3)}`;
 function cacheHamta(p) {
-  const c = lagra.get("vk-cache", {})[cacheNyckel(p)];
-  return c && c.huvud?.daily?.time ? c : null;
+  const alla = lagra.get("vk-cache", {}), k = cacheNyckel(p);
+  const c = har(alla, k) ? alla[k] : null;
+  if (!c || typeof c !== "object" || !arTal(c.tid)) return null;
+  try { fyllData(c.huvud); } catch (e) { return null; }
+  return c;
 }
 function cacheSpara(p, data) {
   const alla = lagra.get("vk-cache", {});
+  for (const k of Object.keys(alla)) if (!alla[k] || typeof alla[k] !== "object" || !arTal(alla[k].tid)) delete alla[k];
   alla[cacheNyckel(p)] = data;
   // Behåll bara de 6 senaste platserna så att telefonens lagring inte tar slut
   const nycklar = Object.keys(alla).sort((a, b) => alla[b].tid - alla[a].tid);
@@ -787,11 +864,15 @@ function stampelHtml() {
 // Platsens koordinater: sparad plats, vald träff, tidigare sökning eller ny sökning
 async function hittaPlats(namn, lista, traffBox, valdNu, vidVal) {
   const k = namn.toLowerCase();
-  const sparad = lagra.get(lista, []).find(q => q.namn.toLowerCase() === k);
-  if (sparad) return { name: sparad.namn, latitude: sparad.lat, longitude: sparad.lon, admin1: sparad.admin1 || "", admin2: sparad.admin, country_code: "SE" };
+  // En plats du just har valt (sökträff, din position, en plats från kartan) går före en sparad plats med samma namn.
+  // Annars visade "Vädret där jag står" den gamla positionen om du någon gång hade sparat den med stjärnan.
+  if (valdNu && String(valdNu.name).toLowerCase() === k && arTal(valdNu.latitude) && arTal(valdNu.longitude)) return valdNu;
+  const sparad = lasPlatser(lista).find(q => q.namn.toLowerCase() === k);
+  if (sparad) return { name: sparad.namn, latitude: sparad.lat, longitude: sparad.lon, admin1: typeof sparad.admin1 === "string" ? sparad.admin1 : "", admin2: typeof sparad.admin === "string" ? sparad.admin : "", country_code: "SE" };
   if (valdNu && platsText(valdNu).toLowerCase().startsWith(k)) return valdNu;
   const geo = lagra.get("vk-geo", {});
-  if (geo[k]) return geo[k];
+  // har(): en plats som heter t.ex. "constructor" ska sökas upp, inte hittas bland JavaScripts inbyggda namn
+  if (har(geo, k) && geo[k] && arText(geo[k].name) && arTal(geo[k].latitude) && arTal(geo[k].longitude)) return geo[k];
   const traffar = await sokPlats(namn);
   if (!traffar.length) throw { anv: `Hittade ingen plats som heter "${namn}". Kontrollera stavningen eller skriv en större ort i närheten.` };
   visaTraffar(traffar, traffBox, vidVal);
@@ -803,10 +884,24 @@ async function hittaPlats(namn, lista, traffBox, valdNu, vidVal) {
   return p;
 }
 
+// Ny data som kommer medan du skriver i prognosen (t.ex. namnet i lä-hittaren) ritas när du är klar,
+// så att tangentbordet inte stängs mitt i ett ord. Den ritas efter ditt nästa tryck, eller strax efter att du lämnat fältet.
+let visaVantar = false;
+const skriver = () => { const a = document.activeElement; return !!(a && a.matches?.("input, textarea") && $("resultat").contains(a)); };
+function visaSenare() {
+  if (!visaVantar) return;
+  if (skriver()) { document.activeElement.addEventListener("blur", () => setTimeout(visaSenare, 1500), { once: true }); return; }
+  visaVantar = false; visa();
+}
 function visa() {
   if (!nu) return;
+  if (skriver()) {
+    if (!visaVantar) { visaVantar = true; document.activeElement.addEventListener("blur", () => setTimeout(visaSenare, 1500), { once: true }); }
+    return;
+  }
+  visaVantar = false;
   const vatten = VATTEN.includes(aktivitet);
-  const manad = new Date().getMonth() + 1;
+  const manad = svManad();
   const morker = manad >= 9 || manad <= 4;
   let innehall;
   const varnTraffar = varn && varn.lista ? varningarForPlats(nu.p, varn.lista) : [];
@@ -816,11 +911,15 @@ function visa() {
   if (snoKarta.oppen && $("sno-karta")) visaKarta();
 }
 
+// Knappen återställs vid varje ny sökning. Annars kunde den fastna på "Hämtar prognos…"
+// när en ny sökning avbröt en gammal, t.ex. när man bytte plats medan den första laddade.
+function knappKlar() { const k = $("hamta"); k.disabled = false; k.textContent = nu ? "Hämta prognos igen" : "Hämta prognos"; }
 async function hamtaPrognos({ tvinga = false } = {}) {
   const knapp = $("hamta"), res = $("resultat");
   const namn = $("plats").value.trim();
   if (!namn) return;
   const id = ++sokNr;
+  knappKlar();
   let p;
   try {
     p = await hittaPlats(namn, "vk-platser", $("traffar"), valdPlats,
@@ -834,7 +933,7 @@ async function hamtaPrognos({ tvinga = false } = {}) {
   valdPlats = p;
 
   const vatten = VATTEN.includes(aktivitet);
-  const manad = new Date().getMonth() + 1;
+  const manad = svManad();
   const morker = manad >= 9 || manad <= 4;
   const havBehov = vatten || (manad >= 5 && manad <= 9);
 
@@ -871,7 +970,7 @@ async function hamtaPrognos({ tvinga = false } = {}) {
     if (nu) { nu.status = "fel"; visa(); }
     else res.innerHTML = `<div class="meddelande m-fel" role="alert">${esc(e && e.anv ? e.anv : NATFEL)}</div>`;
   } finally {
-    if (id === sokNr) { knapp.disabled = false; knapp.textContent = "Hämta prognos igen"; }
+    if (id === sokNr) knappKlar();
   }
 }
 
@@ -948,7 +1047,7 @@ function tidText(iso) {
 }
 
 function varningarHtml(p) {
-  const smhiLank = `<a href="https://www.smhi.se/vader/varningar-och-brandrisk" target="_blank" rel="noopener noreferrer">SMHI:s varningar</a>`;
+  const smhiLank = `<a href="https://www.smhi.se/vader/prognoser-och-varningar/varningar-och-meddelanden" target="_blank" rel="noopener noreferrer">SMHI:s varningar</a>`;
   if (!varn) return `<div class="okrad dim"><span class="snurr" aria-hidden="true"></span>Kollar SMHI:s varningar…</div>`;
   if (varn.status === "fel" && !varn.lista) {
     return `<div class="varning v-MESSAGE">${ikon("varning")}<span><b>Kunde inte läsa SMHI:s varningar just nu</b>Kolla själv på ${smhiLank} innan du ger dig ut.</span></div>`;
@@ -1004,10 +1103,9 @@ const minuter = hhmm => { const [a, b] = String(hhmm).split(":").map(Number); re
 function timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar }) {
   const H = huvud.hourly;
   if (!(H.wind_speed_10m || []).some(arTal)) return "";
-  const nuH = new Date().getHours();
   let idx = [];
   if (arIdag) {
-    const start = H.time.findIndex(t => t === `${forsta}T${String(nuH).padStart(2, "0")}:00`);
+    const start = H.time.indexOf(svTimme());
     if (start >= 0) idx = Array.from({ length: 18 }, (_, k) => start + k).filter(i => i < H.time.length);
   } else {
     idx = H.time.map((t, i) => [t, i]).filter(([t]) => t.startsWith(forsta) && +t.slice(11, 13) >= 6 && +t.slice(11, 13) <= 22).map(([, i]) => i);
@@ -1061,7 +1159,7 @@ function timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar }) {
 function kvartHtml(kvart) {
   if (!kvart?.time) return "";
   const nuMs = Date.now();
-  const rader = kvart.time.map((t, i) => ({ t, ms: new Date(t).getTime(), mm: kvart.precipitation?.[i], sno: kvart.snowfall?.[i], temp: kvart.temperature_2m?.[i] }))
+  const rader = kvart.time.map((t, i) => ({ t, ms: svMs(String(t)), mm: kvart.precipitation?.[i], sno: kvart.snowfall?.[i], temp: kvart.temperature_2m?.[i] }))
     .filter(r => r.ms + 15 * 60e3 > nuMs).slice(0, 24);
   if (rader.length < 8 || !rader.some(r => arTal(r.mm))) return "";
   const blot = r => arTal(r.mm) && r.mm >= 0.05;
@@ -1112,6 +1210,7 @@ function laeStatus(plats, grad) {
 const LAE_TEXT = { lae: ["I lä", "b-bra"], delvis: ["Delvis skyddat", "b-mel"], oppen: ["Öppet mot vinden", "b-dal"] };
 let laeForm = null;      // { index: nummer eller null, namn, oppen: [8 x bool] }
 let laeSenast = null;    // senaste underlaget, så att kortet kan ritas om utan att allt laddas om
+const hamtaLae = () => lagra.get("vk-lae", []).filter(okLae).map(q => ({ namn: q.namn, oppen: q.oppen.map(Boolean) }));
 
 function kompassSvg(grad) {
   const r = arTal(grad) ? grad : 0;
@@ -1132,7 +1231,7 @@ function laeHtml(u) {
   if (ref < 0) return "";
   const grad = H.wind_direction_10m[ref], vind = H.wind_speed_10m[ref], by = H.wind_gusts_10m[ref];
   const i = arTal(grad) ? streckIndex(grad) : null;
-  const platser = lagra.get("vk-lae", []);
+  const platser = hamtaLae();
   // Timmar att bedöma: resten av dagen från nu, eller 08–20 en annan dag
   const timmar = H.time.map((t, k) => [t, k]).filter(([t, k]) => t.startsWith(forsta) && (arIdag ? k >= ref : +t.slice(11, 13) >= 8) && +t.slice(11, 13) <= 20).map(([, k]) => k);
   const lugnt = arTal(vind) && vind < 3;
@@ -1153,7 +1252,7 @@ function laeHtml(u) {
   };
   const form = !laeForm ? "" : `<div class="lae-form">
     <label class="etikett" for="lae-namn" style="margin:0">Namn på platsen</label>
-    <input id="lae-namn" value="${esc(laeForm.namn)}" placeholder="t.ex. Viken vid bryggan" autocomplete="off">
+    <input id="lae-namn" value="${esc(laeForm.namn)}" placeholder="t.ex. Viken vid bryggan" autocomplete="off" maxlength="60">
     <div class="liten">Tryck på de håll där platsen är <b>öppen mot havet</b>. Blåser det därifrån blir det vågor.</div>
     <div class="kompass-val">${[7, 0, 1, 6, -1, 2, 5, 4, 3].map(k => k < 0 ? `<span class="mitt">Platsen</span>`
       : `<button type="button" data-lae-streck="${k}" aria-pressed="${laeForm.oppen[k]}">${STRECK[k]}</button>`).join("")}</div>
@@ -1188,7 +1287,7 @@ function ritaOmLae() {
 // Varje tur sparar ditt betyg och appens betyg för samma dag. Skillnaden används
 // för att justera appens betyg, men först efter minst 3 turer av samma slag.
 const MIN_TURER = 3;
-const hamtaTurer = () => lagra.get("vk-turer", []);
+const hamtaTurer = () => lagra.get("vk-turer", []).filter(okTur);
 
 function korrektion(akt, falt) {
   const app = falt === "lossno" ? "lossnoApp" : "betygApp", din = falt === "lossno" ? "lossnoDin" : "betygDin";
@@ -1206,10 +1305,11 @@ const turOrd = akt => akt === "Snöskoter" ? "skoterturer" : akt === "Skidor" ? 
 
 function dagDataFran(huvud, hav, i) {
   const d = huvud.daily, iso = d.time[i];
-  const k = huvud.hourly.time.indexOf(`${iso}T12:00`);
+  const kNu = iso === datumStr(new Date()) ? huvud.hourly.time.indexOf(svTimme()) : -1;
+  const k = kNu >= 0 ? kNu : huvud.hourly.time.indexOf(`${iso}T12:00`);
   const vag = hav?.daily?.time ? hav.daily.wave_height_max?.[hav.daily.time.indexOf(iso)] : undefined;
-  return { tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], vind: d.wind_speed_10m_max[i], by: d.wind_gusts_10m_max[i],
-    regn: d.precipitation_sum[i], kod: d.weather_code[i], snofall: d.snowfall_sum?.[i], sno: huvud.hourly.snow_depth?.[k], vag };
+  return { tmax: d.temperature_2m_max?.[i], tmin: d.temperature_2m_min?.[i], vind: d.wind_speed_10m_max?.[i], by: d.wind_gusts_10m_max?.[i],
+    regn: d.precipitation_sum?.[i], kod: d.weather_code?.[i], snofall: d.snowfall_sum?.[i], sno: k >= 0 ? huvud.hourly.snow_depth?.[k] : undefined, vag };
 }
 
 // Appens ojusterade betyg för en dag, så att turen kan jämföras med det
@@ -1222,13 +1322,14 @@ function appPrognos(iso, akt) {
   let lossnoApp = null;
   if (VINTER.includes(akt)) {
     const idagIso = datumStr(new Date());
-    const ref = iso === idagIso ? nu.huvud.hourly.time.findIndex(t => t.startsWith(idagIso + "T" + String(new Date().getHours()).padStart(2, "0"))) : nu.huvud.hourly.time.indexOf(`${iso}T10:00`);
+    const ref = iso === idagIso ? nu.huvud.hourly.time.indexOf(svTimme()) : nu.huvud.hourly.time.indexOf(`${iso}T10:00`);
     lossnoApp = lossnoIndex(nu.huvud, ref)?.index ?? null;
   }
   return { betygApp, lossnoApp, plats: nu.p.name };
 }
 
 let turForm = null; // { datum, akt, plats, betygDin, lossnoDin, anteckning }
+let turBekrafta = null; // turen som väntar på "Ja, ta bort", så att ett feltryck inte raderar den
 
 function skalaHtml(falt, valt) {
   return `<div class="skala" role="group">${Array.from({ length: 10 }, (_, k) => k + 1).map(n =>
@@ -1245,10 +1346,10 @@ function ritaTurer() {
       <div class="kortrubrik">Logga en tur</div>
       <label for="tur-datum">Datum<input type="date" id="tur-datum" value="${esc(turForm.datum)}" max="${idagIso}"></label>
       <label for="tur-akt">Aktivitet<select id="tur-akt">${AKTIVITETER.filter(a => a !== BARA).map(a => `<option ${a === turForm.akt ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
-      <label for="tur-plats">Plats<input id="tur-plats" value="${esc(turForm.plats)}" autocomplete="off"></label>
+      <label for="tur-plats">Plats<input id="tur-plats" value="${esc(turForm.plats)}" autocomplete="off" maxlength="80"></label>
       <div><span class="etikett">Hur bra var turen? 1 = usel, 10 = perfekt</span>${skalaHtml("betygDin", turForm.betygDin)}</div>
       ${vinter ? `<div><span class="etikett">Hur bra var lössnön?</span>${skalaHtml("lossnoDin", turForm.lossnoDin)}</div>` : ""}
-      <label for="tur-ant">Anteckning (valfritt)<input id="tur-ant" value="${esc(turForm.anteckning)}" placeholder="t.ex. vindpackat på myren, puder i skogen" autocomplete="off"></label>
+      <label for="tur-ant">Anteckning (valfritt)<input id="tur-ant" value="${esc(turForm.anteckning)}" placeholder="t.ex. vindpackat på myren, puder i skogen" autocomplete="off" maxlength="300"></label>
       <div class="liten ${pr ? "" : "dim"}">${pr ? `Appen gav ${pr.betygApp}/10${arTal(pr.lossnoApp) ? ` och lössnö-index ${pr.lossnoApp}/10` : ""} för den dagen, före justering. Det sparas med turen.`
         : "Appen har ingen prognos sparad för den dagen och platsen. Turen sparas, men används inte för att lära appen. Hämta prognosen för platsen först, eller logga senast 7 dagar efter turen."}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1278,12 +1379,13 @@ function ritaTurer() {
       <div class="jamfor"><span>Du: <b>${t.betygDin}/10</b></span><span class="dim">Appen: ${arTal(t.betygApp) ? `${t.betygApp}/10` : "–"}</span>
         ${arTal(t.lossnoDin) ? `<span>Lössnö: <b>${t.lossnoDin}</b>${arTal(t.lossnoApp) ? ` <span class="dim">(appen ${t.lossnoApp})</span>` : ""}</span>` : ""}</div>
       ${t.anteckning ? `<div class="liten">${esc(t.anteckning)}</div>` : ""}
-      <div><button class="lnk" data-tur-ta-bort="${esc(t.id)}" style="padding:0">Ta bort</button></div>
+      <div><button class="lnk" data-tur-ta-bort="${esc(t.id)}" style="padding:0${turBekrafta === t.id ? ";color:var(--fara);font-weight:600" : ""}">${turBekrafta === t.id ? "Ja, ta bort turen" : "Ta bort"}</button></div>
     </div>`).join("")}</div>`;
 }
 
 function oppnaTurForm() {
-  turForm = { datum: datumStr(new Date()), akt: aktivitet === BARA ? "Snöskoter" : aktivitet, plats: nu?.p?.name || $("plats").value.trim(), betygDin: null, lossnoDin: null, anteckning: "" };
+  const sommar = svManad() >= 5 && svManad() <= 10;
+  turForm = { datum: datumStr(new Date()), akt: aktivitet === BARA ? (sommar ? "Båttur" : "Snöskoter") : aktivitet, plats: nu?.p?.name || $("plats").value.trim(), betygDin: null, lossnoDin: null, anteckning: "" };
   visaFlik("turer");
 }
 
@@ -1301,11 +1403,18 @@ $("vy-turer").addEventListener("change", e => {
 $("vy-turer").addEventListener("click", e => {
   const t = e.target.closest("[data-tur-ny],[data-tur-skala],[data-tur-spara],[data-tur-avbryt],[data-tur-ta-bort]");
   if (!t) return;
+  if (!t.hasAttribute("data-tur-ta-bort")) turBekrafta = null;
   if (t.hasAttribute("data-tur-ny")) { oppnaTurForm(); return; }
-  if (t.hasAttribute("data-tur-skala")) { turForm[t.dataset.turSkala] = +t.dataset.v; ritaTurer(); $("vy-turer").querySelector(`[data-tur-skala="${t.dataset.turSkala}"][data-v="${t.dataset.v}"]`)?.focus(); return; }
+  if (t.hasAttribute("data-tur-skala")) { if (!turForm) return; turForm[t.dataset.turSkala] = +t.dataset.v; ritaTurer(); $("vy-turer").querySelector(`[data-tur-skala="${t.dataset.turSkala}"][data-v="${t.dataset.v}"]`)?.focus(); return; }
   if (t.hasAttribute("data-tur-avbryt")) turForm = null;
-  if (t.hasAttribute("data-tur-ta-bort")) lagra.set("vk-turer", hamtaTurer().filter(x => x.id !== t.dataset.turTaBort));
-  if (t.hasAttribute("data-tur-spara")) {
+  if (t.hasAttribute("data-tur-ta-bort")) {
+    const id = t.dataset.turTaBort;
+    if (turBekrafta !== id) { turBekrafta = id; ritaTurer(); $("vy-turer").querySelector(`[data-tur-ta-bort="${CSS.escape(id)}"]`)?.focus(); return; }
+    turBekrafta = null;
+    lagra.set("vk-turer", hamtaTurer().filter(x => x.id !== id));
+    if (nu) visa(); // betygen kan ha ändrats
+  }
+  if (t.hasAttribute("data-tur-spara") && turForm) {
     const fel = !turForm.plats.trim() ? "Skriv var du var." : !turForm.betygDin ? "Välj hur bra turen var, 1–10." : "";
     if (fel) { $("tur-fel").textContent = fel; return; }
     const pr = nu?.p && turForm.plats.trim().toLowerCase() === nu.p.name.toLowerCase() ? appPrognos(turForm.datum, turForm.akt) : null;
@@ -1369,10 +1478,16 @@ async function fyllBilder(rot) {
   for (const img of rot.querySelectorAll("img[data-bild]")) {
     const id = img.dataset.bild;
     try {
-      if (!bildUrl.has(id)) { const blob = await bildDb.get(id); if (!blob) continue; bildUrl.set(id, URL.createObjectURL(blob)); }
+      if (!bildUrl.has(id)) { const blob = await bildDb.get(id); if (!blob) { bildSaknas(img); continue; } bildUrl.set(id, URL.createObjectURL(blob)); }
       img.src = bildUrl.get(id);
-    } catch (e) { /* bilden finns inte kvar */ }
+    } catch (e) { bildSaknas(img); }
   }
+}
+// En bild som inte finns i telefonen, t.ex. efter en återställd säkerhetskopia, visas inte som en tom ruta.
+// I formuläret syns den kvar, så att den kan tas bort.
+function bildSaknas(img) {
+  if (img.closest(".bilder")) { img.alt = "Bilden finns inte i den här telefonen"; img.title = img.alt; }
+  else img.hidden = true;
 }
 async function forminska(fil) {
   let kalla;
@@ -1413,8 +1528,8 @@ function lasDeladPlats(text) {
   if (i < 0) return null;
   try {
     const d = JSON.parse(b64.ut(String(text).slice(i + 7).trim()));
-    const okQ = q => Array.isArray(q) && q.length === 2 && q.every(arTal) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180;
-    if (!MK_TYPER[d.t] || typeof d.n !== "string" || !d.n.trim()) return null;
+    const okQ = okKoord;
+    if (!d || typeof d !== "object" || !har(MK_TYPER, d.t) || typeof d.n !== "string" || !d.n.trim()) return null;
     const m = { typ: d.t, namn: d.n.slice(0, 100), anteckning: typeof d.a === "string" ? d.a.slice(0, 2000) : "" };
     if (okQ(d.p)) m.punkt = d.p;
     else if (Array.isArray(d.o) && d.o.length >= 3 && d.o.length <= 300 && d.o.every(okQ)) m.omrade = d.o;
@@ -1425,7 +1540,7 @@ function lasDeladPlats(text) {
 async function mkDela(id) {
   const m = hamtaMk().find(x => x.id === id);
   if (!m) return;
-  const url = mkLank(m), typNamn = (MK_TYPER[m.typ] || MK_TYPER.annat)[0];
+  const url = mkLank(m), typNamn = mkTyp(m.typ)[0];
   const text = `${typNamn}: ${m.namn}${m.anteckning ? `\n${m.anteckning}` : ""}\nÖppna i Väderkoll:`;
   if (navigator.share) { try { await navigator.share({ title: m.namn, text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(`${text} ${url}`); visaToast("Länken är kopierad. Klistra in den i ett meddelande."); }
@@ -1433,7 +1548,7 @@ async function mkDela(id) {
 }
 function visaDelad(m) {
   mk.inkommande = m;
-  const [typNamn] = MK_TYPER[m.typ] || MK_TYPER.annat;
+  const [typNamn] = mkTyp(m.typ);
   $("mk-delad").innerHTML = `<div class="kort delad">
     <div class="kortrubrik">${ikon("berg")} Delad plats</div>
     <p style="margin:8px 0 0;font-size:17px;font-weight:600">${esc(m.namn)}</p>
@@ -1457,7 +1572,11 @@ function nyttForm(geo) { return { id: "m" + Date.now(), ny: true, typ: "skoter",
 // ---------- Mina platser på kartan ----------
 const MK_TYPER = { skoter: ["Skoterområde", "#2F7D5B", "Snöskoter"], bat: ["Båtplats", "#2F5D80", "Båttur"], fiske: ["Fiskeställe", "#8A5A9E", "Fiske"],
   wake: ["Wakeboard", "#C9962A", "Wakeboard"], skidor: ["Skidåkning", "#4E8FA8", "Skidor"], annat: ["Annat", "#6B7A80", null] };
-const hamtaMk = () => lagra.get("vk-markeringar", []);
+const mkTyp = t => har(MK_TYPER, t) ? MK_TYPER[t] : MK_TYPER.annat;
+const okMk = m => m && typeof m === "object" && arText(m.id) && arText(m.namn) && (okKoord(m.punkt) || (Array.isArray(m.omrade) && m.omrade.length >= 3 && m.omrade.every(okKoord)));
+const hamtaMk = () => lagra.get("vk-markeringar", []).filter(okMk).map(m => ({ ...m, typ: har(MK_TYPER, m.typ) ? m.typ : "annat",
+  anteckning: typeof m.anteckning === "string" ? m.anteckning : "", bilder: Array.isArray(m.bilder) ? m.bilder.filter(arText) : [],
+  ...(okKoord(m.punkt) ? { omrade: undefined } : { punkt: undefined }) }));
 const mk = { karta: null, lager: null, temp: null, lage: null, rita: [], form: null, minPos: null, lager2: {} };
 const mkMitt = m => m.punkt ? m.punkt : [medel(m.omrade.map(q => q[0])), medel(m.omrade.map(q => q[1]))];
 
@@ -1479,12 +1598,12 @@ function mkRitaTemp() {
       ...mk.rita.map(q => L.circleMarker(q, { radius: 5, color: "#C9962A", fillColor: "#fff", fillOpacity: 1, weight: 2 })),
     ]).addTo(mk.karta);
   } else if (mk.form && mk.form.punkt && mk.form.ny) {
-    mk.temp = L.circleMarker(mk.form.punkt, { radius: 9, color: "#fff", weight: 2, fillColor: MK_TYPER[mk.form.typ][1], fillOpacity: 1 }).addTo(mk.karta);
+    mk.temp = L.circleMarker(mk.form.punkt, { radius: 9, color: "#fff", weight: 2, fillColor: mkTyp(mk.form.typ)[1], fillOpacity: 1 }).addTo(mk.karta);
   }
 }
 
 function mkPopup(m) {
-  const [typNamn] = MK_TYPER[m.typ] || MK_TYPER.annat;
+  const [typNamn] = mkTyp(m.typ);
   return `<b>${esc(m.namn)}</b><br><span style="color:#6B7A80">${esc(typNamn)}</span>${m.anteckning ? `<div style="margin-top:6px;white-space:pre-wrap">${esc(m.anteckning)}</div>` : ""}
     ${(m.bilder || []).length ? `<div class="popup-bilder">${m.bilder.slice(0, 3).map(b => `<img data-bild="${esc(b)}" alt="Bild på platsen">`).join("")}</div>` : ""}
     <div class="popup-knappar"><button data-mk-vader="${esc(m.id)}">Visa vädret här</button><button data-mk-dela="${esc(m.id)}">Dela</button><button data-mk-andra="${esc(m.id)}">Ändra</button></div>`;
@@ -1495,7 +1614,7 @@ function mkRitaAlla() {
   if (mk.karta) {
     mk.lager.clearLayers(); mk.lager2 = {};
     lista.forEach(m => {
-      const farg = (MK_TYPER[m.typ] || MK_TYPER.annat)[1];
+      const farg = mkTyp(m.typ)[1];
       const lager = m.punkt ? L.circleMarker(m.punkt, { radius: 9, color: "#fff", weight: 2, fillColor: farg, fillOpacity: 1 })
         : L.polygon(m.omrade, { color: farg, weight: 2, fillColor: farg, fillOpacity: 0.25 });
       lager.bindPopup(mkPopup(m)).addTo(mk.lager);
@@ -1506,12 +1625,12 @@ function mkRitaAlla() {
   // Listan fungerar även utan internet
   $("mk-lista").innerHTML = !lista.length ? `<p class="dim" style="margin:0">Inga platser än. Tryck på Lägg till punkt eller Rita område och sedan på kartan.</p>`
     : `<div class="kort" style="padding-block:4px">${[...lista].sort((a, b) => a.namn.localeCompare(b.namn, "sv")).map(m => {
-      const [typNamn, farg] = MK_TYPER[m.typ] || MK_TYPER.annat;
+      const [typNamn, farg] = mkTyp(m.typ);
       return `<div class="mk-rad"><span class="mk-prick" style="background:${farg}"></span><div class="namn">
         <b>${esc(m.namn)}</b><span class="liten dim">${esc(typNamn)}${m.omrade ? ", område" : ""}</span>
         ${m.anteckning ? `<div class="anteckning">${esc(m.anteckning)}</div>` : ""}
         ${(m.bilder || []).length ? `<div class="rad-bilder">${m.bilder.slice(0, 4).map(b => `<img data-bild="${esc(b)}" alt="Bild på platsen">`).join("")}</div>` : ""}
-        <div class="mk-knappar"><button class="lnk" style="padding:0" data-mk-visa="${esc(m.id)}">Visa på kartan</button><button class="lnk" style="padding:0" data-mk-vader="${esc(m.id)}">Visa vädret här</button><button class="lnk" style="padding:0" data-mk-dela="${esc(m.id)}">Dela</button><button class="lnk" style="padding:0" data-mk-andra="${esc(m.id)}">Ändra</button></div>
+        <div class="mk-knappar"><button class="lnk" data-mk-visa="${esc(m.id)}">Visa på kartan</button><button class="lnk" data-mk-vader="${esc(m.id)}">Visa vädret här</button><button class="lnk" data-mk-dela="${esc(m.id)}">Dela</button><button class="lnk" data-mk-andra="${esc(m.id)}">Ändra</button></div>
       </div></div>`;
     }).join("")}</div>`;
   fyllBilder($("mk-lista"));
@@ -1523,15 +1642,15 @@ function mkRitaForm() {
   $("mk-form").innerHTML = `<div class="kort mk-form">
     <div class="kortrubrik">${f.ny ? (f.omrade ? "Nytt område" : "Ny punkt") : "Ändra"}</div>
     <label for="mk-typ">Typ<select id="mk-typ">${Object.entries(MK_TYPER).map(([k, [n]]) => `<option value="${k}" ${k === f.typ ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-    <label for="mk-namn">Namn<input id="mk-namn" value="${esc(f.namn)}" placeholder="t.ex. Myren bakom kraftledningen" autocomplete="off"></label>
+    <label for="mk-namn">Namn<input id="mk-namn" value="${esc(f.namn)}" placeholder="t.ex. Myren bakom kraftledningen" autocomplete="off" maxlength="100"></label>
     <div><span class="etikett">Bilder</span>
       <div class="bilder">${f.bilder.map(b => `<figure><img data-bild="${esc(b)}" alt="Bild på platsen"><button type="button" data-mk-bild-bort="${esc(b)}" aria-label="Ta bort bilden">✕</button></figure>`).join("")}</div>
       <label class="fil-knapp" style="margin-top:8px">${ikon("kamera")} Lägg till bild<input type="file" id="mk-bild-in" accept="image/*" multiple></label>
       <div class="liten dim" id="mk-bild-status" style="margin-top:4px"></div>
     </div>
-    <label for="mk-ant">Anteckning (valfritt)<textarea id="mk-ant" placeholder="t.ex. bäst efter nysnö i nordväst, se upp för bäcken i södra kanten">${esc(f.anteckning)}</textarea></label>
+    <label for="mk-ant">Anteckning (valfritt)<textarea id="mk-ant" maxlength="2000" placeholder="t.ex. bäst efter nysnö i nordväst, se upp för bäcken i södra kanten">${esc(f.anteckning)}</textarea></label>
     <div class="karta-verktyg">
-      <button class="knapp2 fylld" data-mk-spara>Spara</button>
+      <button class="knapp2 fylld" data-mk-spara ${f.sparar ? "disabled" : ""}>Spara</button>
       <button class="knapp2" data-mk-avbryt>Avbryt</button>
       ${!f.ny ? `<button class="lnk" data-mk-ta-bort style="margin-left:auto">${f.bekrafta ? "Ja, ta bort för gott" : "Ta bort"}</button>` : ""}
     </div>
@@ -1563,13 +1682,14 @@ async function mkOppna() {
   if (mk.inkommande) { visaDelad(mk.inkommande); return; }
   const lista = hamtaMk();
   const vy = lagra.get("vk-kartvy", null);
-  if (vy && arTal(vy.lat) && arTal(vy.z)) mk.karta.setView([vy.lat, vy.lon], vy.z);
+  if (vy && arTal(vy.lat) && arTal(vy.lon) && arTal(vy.z) && Math.abs(vy.lat) <= 90) mk.karta.setView([vy.lat, vy.lon], vy.z);
   else if (lista.length) mk.karta.fitBounds(mk.lager.getBounds().pad(0.2), { maxZoom: 13 });
   else mk.karta.setView(nu?.p ? [nu.p.latitude, nu.p.longitude] : [63.17, 18.57], 11);
 }
 
 function mkSpara() {
   const f = mk.form;
+  if (f.sparar) return;
   const namn = f.namn.trim();
   if (!namn) { $("mk-fel").textContent = "Skriv ett namn."; return; }
   const lista = hamtaMk();
@@ -1588,7 +1708,7 @@ function mkVaderHar(id) {
   const [lat, lon] = mkMitt(m);
   valdPlats = { name: m.namn, latitude: lat, longitude: lon, admin1: "", admin2: "", country_code: "SE" };
   $("plats").value = m.namn;
-  const akt = (MK_TYPER[m.typ] || MK_TYPER.annat)[2];
+  const akt = mkTyp(m.typ)[2];
   if (akt) { aktivitet = akt; lagra.set("vk-akt", akt); }
   ritaVal(); sparPlatser.rita();
   visaFlik("vader");
@@ -1604,6 +1724,9 @@ $("vy-karta").addEventListener("change", async e => {
   if (e.target.id === "mk-typ" && mk.form) { mk.form.typ = e.target.value; mkRitaTemp(); }
   if (e.target.id === "mk-bild-in" && mk.form) {
     const filer = [...e.target.files]; const f = mk.form;
+    if (!filer.length) return;
+    // Spara-knappen väntar tills bilderna är klara, annars kunde de sista bilderna tappas bort
+    f.sparar = true; const sk = document.querySelector("[data-mk-spara]"); if (sk) sk.disabled = true;
     $("mk-bild-status").textContent = `Sparar ${filer.length === 1 ? "bilden" : filer.length + " bilder"}…`;
     let fel = 0;
     for (const fil of filer) {
@@ -1615,7 +1738,9 @@ $("vy-karta").addEventListener("change", async e => {
       } catch (err) { fel++; }
     }
     try { await navigator.storage?.persist?.(); } catch (err) { /* inte viktigt */ }
+    f.sparar = false;
     if (mk.form === f) { mkRitaForm(); if (fel) $("mk-bild-status").textContent = `${fel === 1 ? "En bild" : fel + " bilder"} gick inte att spara. Prova en annan bild.`; }
+    else f.nyaBilder.forEach(b => bildDb.del(b).catch(() => {})); // formuläret avbröts under tiden, inga bilder ska bli liggande
   }
 });
 $("vy-karta").addEventListener("click", e => { const img = e.target.closest("img[data-bild]"); if (img) visaStorBild(img.dataset.bild); });
@@ -1628,6 +1753,7 @@ async function mkKlick(e) {
   if ("mkAvbrytLage" in d) { mk.lage = null; mk.rita = []; mkHjalp(); mkRitaTemp(); return; }
   if ("mkAngra" in d) { mk.rita.pop(); mkHjalp(); mkRitaTemp(); return; }
   if ("mkKlar" in d) { stangHelskarm(); const omr = mk.rita; mk.lage = null; mk.rita = []; mk.form = nyttForm({ omrade: omr }); mkHjalp(); mkRitaForm(); $("mk-namn")?.focus(); return; }
+  if (("mkSpara" in d || "mkAvbryt" in d || "mkTaBort" in d || d.mkBildBort) && !mk.form) return;
   if ("mkSpara" in d) { mkSpara(); return; }
   if ("mkAvbryt" in d) { mk.form.nyaBilder.forEach(b => bildDb.del(b).catch(() => {})); mk.form = null; mkRitaForm(); return; }
   if ("mkTaBort" in d) {
@@ -1668,7 +1794,7 @@ async function mkKlick(e) {
   }
   if ("backupKopiera" in d) {
     const data = { app: "Väderkoll", version: AKTUELL, skapad: new Date().toISOString(),
-      markeringar: hamtaMk(), turer: hamtaTurer(), platser: lagra.get("vk-platser", []), hamnar: lagra.get("vk-hamnar", []), lae: lagra.get("vk-lae", []) };
+      markeringar: hamtaMk(), turer: hamtaTurer(), platser: lasPlatser("vk-platser"), hamnar: lasPlatser("vk-hamnar"), lae: hamtaLae() };
     const text = JSON.stringify(data);
     try { await navigator.clipboard.writeText(text); $("backup-status").textContent = "Kopierat. Klistra in det i Anteckningar eller ett mejl till dig själv och spara."; }
     catch (err) { $("backup-in").value = text; $("backup-in").select(); $("backup-status").textContent = "Kopiera texten i rutan ovanför och spara den."; }
@@ -1677,17 +1803,28 @@ async function mkKlick(e) {
   if ("backupAterstall" in d) {
     let data;
     try { data = JSON.parse($("backup-in").value.trim()); } catch (err) { data = null; }
-    if (!data || data.app !== "Väderkoll") { $("backup-status").textContent = "Det där ser inte ut som en säkerhetskopia från Väderkoll. Klistra in hela texten."; return; }
-    // Slå ihop: det som redan finns i telefonen behålls, det som saknas läggs till
-    const slaIhop = (nyckel, nya, id) => { const finns = lagra.get(nyckel, []); const har = new Set(finns.map(id)); lagra.set(nyckel, [...finns, ...(nya || []).filter(x => !har.has(id(x)))]); };
-    slaIhop("vk-markeringar", data.markeringar, x => x.id);
-    slaIhop("vk-turer", data.turer, x => x.id);
-    slaIhop("vk-platser", data.platser, x => x.namn.toLowerCase());
-    slaIhop("vk-hamnar", data.hamnar, x => x.namn.toLowerCase());
-    slaIhop("vk-lae", data.lae, x => x.namn.toLowerCase());
+    if (!data || typeof data !== "object" || data.app !== "Väderkoll") { $("backup-status").textContent = "Det där ser inte ut som en säkerhetskopia från Väderkoll. Klistra in hela texten."; return; }
+    // Slå ihop: det som redan finns i telefonen behålls, det som saknas läggs till. Trasiga poster hoppas över.
+    const slaIhop = (nyckel, finns, nya, ok, id) => {
+      const sedan = new Set(finns.map(id));
+      const till = (Array.isArray(nya) ? nya : []).filter(x => ok(x) && !sedan.has(id(x)) && (sedan.add(id(x)), true));
+      if (till.length && !lagra.set(nyckel, [...finns, ...till])) throw new Error("full");
+      return till.length;
+    };
+    let antal;
+    try {
+      antal = {
+        mk: slaIhop("vk-markeringar", hamtaMk(), data.markeringar, okMk, x => x.id),
+        tur: slaIhop("vk-turer", hamtaTurer(), data.turer, okTur, x => x.id),
+        pl: slaIhop("vk-platser", lasPlatser("vk-platser"), data.platser, okPlats, x => x.namn.toLowerCase()) + slaIhop("vk-hamnar", lasPlatser("vk-hamnar"), data.hamnar, okPlats, x => x.namn.toLowerCase()),
+        lae: slaIhop("vk-lae", hamtaLae(), data.lae, okLae, x => x.namn.toLowerCase()),
+      };
+    } catch (err) { $("backup-status").textContent = "Telefonens lagring är full, så allt kunde inte återställas."; return; }
     $("backup-in").value = "";
-    $("backup-status").textContent = `Återställt. ${(data.markeringar || []).length} platser, ${(data.turer || []).length} turer.`;
-    sparPlatser.rita(); sparHamnar.rita(); mkRitaAlla();
+    const delar = [[antal.mk, "plats på kartan", "platser på kartan"], [antal.tur, "tur", "turer"], [antal.pl, "sparad plats eller hamn", "sparade platser och hamnar"], [antal.lae, "lä-plats", "lä-platser"]]
+      .filter(([n]) => n).map(([n, en, fl]) => `${n} ${n === 1 ? en : fl}`);
+    $("backup-status").textContent = delar.length ? `Återställt: ${delar.join(", ")}.` : "Allt i kopian fanns redan i telefonen.";
+    sparPlatser.rita(); sparHamnar.rita(); mkRitaAlla(); ritaOmLae();
     if (mk.karta && hamtaMk().length) mk.karta.fitBounds(mk.lager.getBounds().pad(0.2), { maxZoom: 13 });
     return;
   }
@@ -1700,15 +1837,18 @@ function baslager() {
     "Terräng": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "© OpenStreetMap, SRTM, © OpenTopoMap" }),
     Satellit: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Bilder © Esri, Maxar, Earthstar Geographics" }),
   };
-  return { lager, start: lager[lagra.get("vk-kartlager", "Karta")] || lager.Karta };
+  const sparat = lagra.get("vk-kartlager", "Karta");
+  return { lager, start: har(lager, sparat) ? lager[sparat] : lager.Karta };
 }
 function stangHelskarm() {
   document.querySelectorAll(".helskarm").forEach(c => c.classList.remove("helskarm"));
+  document.querySelectorAll(".kartknapp a").forEach(a => a.setAttribute("aria-label", "Visa kartan i helskärm"));
   document.body.classList.remove("har-helskarm");
   [mk.karta, snoKarta.karta].forEach(k => { try { k && setTimeout(() => k.invalidateSize(), 60); } catch (e) { /* kartan är borta */ } });
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.querySelector(".helskarm")) stangHelskarm(); });
 function kartTillbehor(karta, lager) {
+  L.Popup.prototype.options.autoPanPadding = L.point(12, 64);
   L.control.layers(lager, null, { collapsed: false }).addTo(karta);
   karta.on("baselayerchange", e => lagra.set("vk-kartlager", e.name));
   L.control.scale({ imperial: false, maxWidth: 120 }).addTo(karta);
@@ -1734,9 +1874,9 @@ function kartTillbehor(karta, lager) {
 }
 
 // ---------- Snökarta ----------
-// Lössnö-index i ett rutnät på 7 x 7 punkter runt platsen, ritat på en karta.
+// Lössnö-index i ett rutnät på 9 x 9 punkter runt platsen, ritat på en karta.
 let kartDag = null;
-const snoKarta = { oppen: false, data: null, nyckel: null, karta: null };
+const snoKarta = { oppen: false, data: null, nyckel: null, dagar: 0, karta: null };
 const NAT = { n: 9, dLat: 0.45, dLon: 0.95 };
 
 function laddaKartbibliotek() {
@@ -1753,12 +1893,12 @@ function laddaKartbibliotek() {
   });
 }
 
-async function hamtaSnoNat(p) {
+async function hamtaSnoNat(p, dagar) {
   const pts = [];
   for (let i = 0; i < NAT.n; i++) for (let j = 0; j < NAT.n; j++)
     pts.push([p.latitude + NAT.dLat - (2 * NAT.dLat * i) / (NAT.n - 1), p.longitude - NAT.dLon + (2 * NAT.dLon * j) / (NAT.n - 1)]);
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(x => x[0].toFixed(3)).join(",")}&longitude=${pts.map(x => x[1].toFixed(3)).join(",")}`
-    + `&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=3&forecast_days=3&hourly=snowfall,temperature_2m,wind_speed_10m,snow_depth`;
+    + `&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=3&forecast_days=${dagar}&hourly=snowfall,temperature_2m,wind_speed_10m,snow_depth`;
   const d = await medForsok(() => hamtaJson(url, 20000));
   return { pts, lista: Array.isArray(d) ? d : [d], tid: Date.now() };
 }
@@ -1780,11 +1920,14 @@ async function visaKarta() {
   snoKarta.oppen = true;
   if (knapp) knapp.closest("div").hidden = true;
   const nyckel = cacheNyckel(nu.p);
-  const behoverData = !snoKarta.data || snoKarta.nyckel !== nyckel || Date.now() - snoKarta.data.tid > 30 * 60e3;
+  // Prognosen för kartan måste räcka fram till dagen som visas, t.ex. lördag när man har valt Helgen
+  const fram = Math.max(0, Math.round((Date.parse(kartDag.forsta + "T12:00Z") - Date.parse(datumStr(new Date()) + "T12:00Z")) / 864e5));
+  const dagar = Math.min(9, Math.max(3, fram + 2));
+  const behoverData = !snoKarta.data || snoKarta.nyckel !== nyckel || snoKarta.dagar < dagar || Date.now() - snoKarta.data.tid > 30 * 60e3;
   if (behoverData || !window.L) st.innerHTML = laddarHtml("Räknar lössnö i området");
   try {
     await laddaKartbibliotek();
-    if (behoverData) { snoKarta.data = await hamtaSnoNat(nu.p); snoKarta.nyckel = nyckel; }
+    if (behoverData) { snoKarta.data = await hamtaSnoNat(nu.p, dagar); snoKarta.nyckel = nyckel; snoKarta.dagar = dagar; }
     if (!$("sno-karta")) return; // sidan hann ritas om
     ritaKarta();
   } catch (e) {
@@ -1804,7 +1947,7 @@ function ritaKarta() {
   lista.forEach((d, k) => {
     if (!d?.hourly?.time || !(arTal(d.elevation) && d.elevation > 1)) return; // hoppa över hav
     const H = d.hourly;
-    const ref = kartDag.arIdag ? H.time.findIndex(t => t.startsWith(datumStr(new Date()) + "T" + String(new Date().getHours()).padStart(2, "0"))) : H.time.indexOf(`${kartDag.forsta}T10:00`);
+    const ref = kartDag.arIdag ? H.time.indexOf(svTimme()) : H.time.indexOf(`${kartDag.forsta}T10:00`);
     const L0 = lossnoIndex({ hourly: H }, ref);
     if (!L0) return;
     let v = justera(L0.index, lk.varde);
@@ -1880,7 +2023,7 @@ function jamforHtml() {
     [`Betyg för ${aktivitet.toLowerCase()}`, A.betyg, B.betyg, `${A.betyg}/10`, `${B.betyg}/10`, "hog"],
     ...(vinter ? [["Lössnö", A.lossno, B.lossno, arTal(A.lossno) ? `${A.lossno}/10` : "–", arTal(B.lossno) ? `${B.lossno}/10` : "–", "hog"]] : []),
     ["Temperatur", A.tmax, B.tmax, `${grad(A.tmin)} till ${grad(A.tmax)}`, `${grad(B.tmin)} till ${grad(B.tmax)}`, null],
-    ["Känns som", A.kansla, B.kansla, grad(A.kansla), grad(B.kansla), (new Date().getMonth() + 1 >= 10 || new Date().getMonth() + 1 <= 4) ? "hog" : null],
+    ["Känns som", A.kansla, B.kansla, grad(A.kansla), grad(B.kansla), (svManad() >= 10 || svManad() <= 4) ? "hog" : null],
     ["Vind", A.vind, B.vind, tal(A.vind, " m/s"), tal(B.vind, " m/s"), aktivitet === "Segling" ? null : "lag"],
     ["Byar", A.by, B.by, tal(A.by, " m/s"), tal(B.by, " m/s"), "lag"],
     vinter ? ["Nysnö", A.sno, B.sno, tal(A.sno, " cm", A.sno % 1 && A.sno < 10 ? 1 : 0), tal(B.sno, " cm", B.sno % 1 && B.sno < 10 ? 1 : 0), "hog"]
@@ -1913,9 +2056,10 @@ function snohistorikHtml(huvud, i0) {
   if (!dagar.some(x => arTal(x.djup) && x.djup > 0) && !dagar.some(x => (x.ny || 0) > 0)) return "";
   const n = dagar.length, maxDjup = Math.max(10, ...dagar.map(x => x.djup ?? 0)) * 1.15, maxNy = Math.max(5, ...dagar.map(x => x.ny ?? 0));
   const xs = k => ((k + 0.5) / n) * 100, ys = v => 60 - (v / maxDjup) * 56;
-  const med = dagar.map((x, k) => arTal(x.djup) ? [xs(k), ys(x.djup)] : null).filter(Boolean);
   const kIdag = dagar.findIndex(x => x.idag);
-  const forbi = med.filter((_, k) => k <= kIdag), fram = med.filter((_, k) => k >= kIdag);
+  const medK = dagar.map((x, k) => arTal(x.djup) ? { k, q: [xs(k), ys(x.djup)] } : null).filter(Boolean);
+  const med = medK.map(x => x.q);
+  const forbi = medK.filter(x => x.k <= kIdag).map(x => x.q), fram = medK.filter(x => x.k >= kIdag).map(x => x.q);
   const linje = pts => pts.map(q => q.join(",")).join(" ");
   const yta = med.length ? `M${med[0][0]},60 L${linje(med).replace(/ /g, " L")} L${med[med.length - 1][0]},60 Z` : "";
   // Sammanfattning
@@ -1982,7 +2126,7 @@ function isHtml(B) {
     <div class="liten dim" style="margin-top:4px">Köldsumma ${B.kold} sedan senaste töperioden. Ju högre, desto längre har det varit kallt nog för att isen ska växa.</div>
     ${B.to || B.regn ? `<p style="margin:10px 0 0;font-size:15px;color:var(--fara)"><b>Det har varit ${B.regn ? "regn och " : ""}plusgrader senaste dagarna.</b> Isen kan vara svagare och ha vatten på sig.</p>` : ""}
     <p style="margin:10px 0 0;font-size:15px">Det här är en uppskattning från lufttemperaturen, inte en mätning, och säger aldrig att isen bär. Strömmar, in- och utlopp, vass och snö på isen gör den svagare, och havsis är ofta svagare än sjöis. <b>Mät alltid tjockleken själv och ha isdubbar med dig.</b></p>
-    <div class="lankar" style="margin-top:10px">${lankKnapp("https://skridskonet.se", "Rapporter från Skridskonätet")}</div>
+    <div class="lankar" style="margin-top:10px">${lankKnapp("https://www.skridsko.net", "Israpporter på Skridskonätet")}</div>
   </div>`;
 }
 
@@ -1998,9 +2142,9 @@ function lavinHtml(huvud, ref) {
   if (L && L.total >= 30) tecken.push(`Mycket nysnö: ${Math.round(L.total)} cm senaste 3 dygnen.`);
   if (L && L.total >= 10 && arTal(L.vMax24) && L.vMax24 >= 8) tecken.push(`Snö och blåst, upp till ${tal(L.vMax24, " m/s")}. Det bygger vindpackade flak i läsidor.`);
   if (L && arTal(L.tMax48) && L.tMax48 > 0) tecken.push(`Plusgrader senaste 2 dygnen (${grad(L.tMax48)}), som gör snön blöt och tung.`);
-  const t24 = H.temperature_2m.slice(Math.max(0, ref - 24), ref + 1).filter(arTal);
+  const t24 = (H.temperature_2m || []).slice(Math.max(0, ref - 24), ref + 1).filter(arTal);
   if (t24.length > 2 && Math.max(...t24) - Math.min(...t24) >= 8 && t24[t24.length - 1] > t24[0]) tecken.push("Snabb uppvärmning senaste dygnet.");
-  const regn = summa(H.precipitation.slice(Math.max(0, ref - 48), ref + 1).map((v, k) => (H.temperature_2m[Math.max(0, ref - 48) + k] ?? -5) > 0.5 ? v : 0));
+  const regn = summa((H.precipitation || []).slice(Math.max(0, ref - 48), ref + 1).map((v, k) => (H.temperature_2m?.[Math.max(0, ref - 48) + k] ?? -5) > 0.5 ? v : 0));
   if (regn >= 2) tecken.push("Regn på snön senaste 2 dygnen.");
   return `<div class="kort">
     <div class="kortrubrik">${ikon("varning")} Lavinrisk</div>
@@ -2033,12 +2177,14 @@ function segelHtml({ huvud, forsta, arIdag, nuTimme }) {
     }
   }
   if (idx.length < 2 || !(H.wind_speed_10m || []).some(arTal)) return "";
-  const v = idx.map(k => H.wind_speed_10m[k]).filter(arTal), b = idx.map(k => H.wind_gusts_10m[k]).filter(arTal);
+  const byar = H.wind_gusts_10m || [], rikt = H.wind_direction_10m || [];
+  const v = idx.map(k => H.wind_speed_10m[k]).filter(arTal), b = idx.map(k => byar[k]).filter(arTal);
+  if (!v.length) return "";
   const minV = Math.min(...v), maxV = Math.max(...v), maxB = b.length ? Math.max(...b) : null;
-  const kvot = medel(idx.map(k => arTal(H.wind_gusts_10m[k]) && H.wind_speed_10m[k] > 1 ? H.wind_gusts_10m[k] / H.wind_speed_10m[k] : null).filter(arTal));
+  const kvot = medel(idx.map(k => arTal(byar[k]) && H.wind_speed_10m[k] > 1 ? byar[k] / H.wind_speed_10m[k] : null).filter(arTal));
   const byighet = !arTal(kvot) ? "" : kvot < 1.3 ? "Jämn vind." : kvot < 1.6 ? "Byig vind." : "Mycket byig vind, räkna med plötsliga byar.";
   // Hur vinden vrider: skillnad i grader mellan första och sista timmen, kortaste vägen runt
-  const g0 = H.wind_direction_10m[idx[0]], g1 = H.wind_direction_10m[idx[idx.length - 1]];
+  const g0 = rikt[idx[0]], g1 = rikt[idx[idx.length - 1]];
   let vrid = "";
   if (arTal(g0) && arTal(g1)) {
     const diff = ((g1 - g0 + 540) % 360) - 180;
@@ -2055,10 +2201,10 @@ function segelHtml({ huvud, forsta, arIdag, nuTimme }) {
     <p style="margin:4px 0 0;font-size:15px">${esc([byighet, vrid, rad].filter(Boolean).join(" "))}</p>
     <div class="segel">${idx.map(k => `<div>
       <span class="liten dim num">${H.time[k].slice(11, 13)}</span>
-      ${pilSvg(H.wind_direction_10m[k])}
+      ${pilSvg(rikt[k])}
       <span class="kn num">${arTal(H.wind_speed_10m[k]) ? kn(H.wind_speed_10m[k]) : "–"}</span>
-      <span class="liten dim num">${arTal(H.wind_gusts_10m[k]) ? `byar ${kn(H.wind_gusts_10m[k])}` : ""}</span>
-      <span class="liten">${arTal(H.wind_direction_10m[k]) ? STRECK[streckIndex(H.wind_direction_10m[k])] : ""}</span>
+      <span class="liten dim num">${arTal(byar[k]) ? `byar ${kn(byar[k])}` : ""}</span>
+      <span class="liten">${arTal(rikt[k]) ? STRECK[streckIndex(rikt[k])] : ""}</span>
     </div>`).join("")}</div>
     <div class="liten dim">Vind i knop. Pilen visar vart vinden blåser.</div>
   </div>`;
@@ -2077,8 +2223,9 @@ function lossnoIndex(huvud, ref) {
     if (alder <= 24) n24 += v; else if (alder <= 48) n48 += v; else n72 += v;
   }
   const total = n24 + n48 + n72, vagd = n24 + 0.7 * n48 + 0.4 * n72;
-  const tMax48 = maxv(H.temperature_2m.slice(Math.max(0, ref - 48), ref + 1));
-  const vMax24 = maxv(H.wind_speed_10m.slice(Math.max(0, ref - 24), ref + 1));
+  const temp = H.temperature_2m || [];
+  const tMax48 = maxv(temp.slice(Math.max(0, ref - 48), ref + 1));
+  const vMax24 = maxv((H.wind_speed_10m || []).slice(Math.max(0, ref - 24), ref + 1));
   const djup = H.snow_depth?.[ref];
   const pNy = Math.min(5, vagd / 4);
   const pKyla = !arTal(tMax48) ? 0.75 : tMax48 <= -6 ? 1.5 : tMax48 <= -2 ? 1 : tMax48 <= 0 ? 0.5 : 0;
@@ -2087,11 +2234,11 @@ function lossnoIndex(huvud, ref) {
   let index = Math.round(Math.max(1, Math.min(10, 1 + pNy + pKyla + pVind + pDjup)));
   // Töväder utan ny snö efteråt ger skare
   let sistaTo = -1;
-  for (let i = fran; i <= ref; i++) if (H.temperature_2m[i] > 0.5) sistaTo = i;
+  for (let i = fran; i <= ref; i++) if (temp[i] > 0.5) sistaTo = i;
   let skare = false;
   if (sistaTo >= 0) {
     const snoEfter = summa(H.snowfall.slice(sistaTo, ref)) ?? 0;
-    if (snoEfter < 3 && (H.temperature_2m[ref] ?? 0) < 0) { skare = true; index = Math.min(index, 3); }
+    if (snoEfter < 3 && (temp[ref] ?? 0) < 0) { skare = true; index = Math.min(index, 3); }
   }
   const forLite = arTal(djup) && djup < 0.15;
   if (forLite) index = Math.min(index, 2);
@@ -2134,7 +2281,7 @@ function lossnoHtml(L0, arIdag, forsta) {
 
 // Gränsar betyget när SMHI har en varning som gäller under de valda dagarna
 function varnTak(traffar, franIso, tillIso) {
-  const fran = new Date(franIso + "T00:00").getTime(), till = new Date(tillIso + "T23:59").getTime();
+  const fran = svMs(franIso + "T00:00"), till = svMs(tillIso + "T23:59");
   let varst = 0;
   for (const t of traffar || []) {
     if (t.kod === "MESSAGE") continue;
@@ -2148,9 +2295,14 @@ function varnTak(traffar, franIso, tillIso) {
 }
 
 function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, varnTraffar = [] }) {
+  senastBasta = null; // räknas fram på nytt av timprognosen, så att inget följer med från förra platsen
   const d = huvud.daily, tider = d.time;
   const idagIso = datumStr(new Date());
-  const i0 = Math.max(0, tider.indexOf(idagIso));
+  if (tider.indexOf(idagIso) < 0) {
+    delaText = "";
+    return `<div class="meddelande m-info" role="status">Den sparade prognosen är för gammal och gäller inte längre. Tryck på Uppdatera när du har täckning.</div>`;
+  }
+  const i0 = tider.indexOf(idagIso);
   const urval = periodDagar(tider, i0).map(i => i0 + i).filter(i => i < tider.length);
   const forsta = tider[urval[0]];
   const v = k => urval.map(i => d[k]?.[i]);
@@ -2163,17 +2315,15 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
   const uv = maxv(v("uv_index_max"));
 
   // Snödjup just nu (meter) från timdata
-  const nuTimme = huvud.hourly.time.findIndex(t => t.startsWith(idagIso + "T" + String(new Date().getHours()).padStart(2, "0")));
+  const nuTimme = huvud.hourly.time.indexOf(svTimme());
   const snoNu = huvud.hourly.snow_depth?.[nuTimme];
 
   // Vågor per dag
   let vagPerDag = {};
   if (hav?.daily?.time) hav.daily.time.forEach((t, i) => { vagPerDag[t] = hav.daily.wave_height_max?.[i]; });
 
-  const dagData = i => ({
-    tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], vind: d.wind_speed_10m_max[i], by: d.wind_gusts_10m_max[i],
-    regn: d.precipitation_sum[i], kod: d.weather_code[i], snofall: d.snowfall_sum?.[i], sno: snoNu, vag: vagPerDag[tider[i]],
-  });
+  // Idag räknas med snödjupet just nu, andra dagar med snödjupet mitt på dagen (samma som i Jämför två dagar)
+  const dagData = i => dagDataFran(huvud, hav, i);
   const bedom = urval.map(i => betygDag(aktivitet, dagData(i)));
   const vTak = varnTak(varnTraffar, tider[urval[0]], tider[urval[urval.length - 1]]);
   const korr = korrektion(aktivitet, "betyg");
@@ -2232,7 +2382,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
     ${matare(10, betyg, bFarg)}
     ${korr.varde ? `<div class="larde">Justerat ${tecken(korr.varde)} efter ${korr.antal} av dina ${esc(turOrd(aktivitet))}.</div>` : ""}
     ${tips.length ? `<ul>${tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
-    ${PACKA[aktivitet] ? `<div class="pack">${PACKA[aktivitet].map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+    ${packLista(aktivitet) ? `<div class="pack">${packLista(aktivitet).map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
     <div class="aktkort-knappar">
       <button class="knapp2" data-dela>Dela prognosen</button>
       <button class="lnk" data-logga-tur>Varit ute? Logga turen</button>
@@ -2272,7 +2422,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
   if (isData && (VINTER.includes(aktivitet) || aktivitet === "Fiske")) h += isHtml(isBedomning(isData));
 
   // Åska och UV
-  const cape = maxv(urval.flatMap(i => huvud.hourly.cape.filter((_, j) => huvud.hourly.time[j].startsWith(tider[i]))));
+  const cape = maxv(urval.flatMap(i => (huvud.hourly.cape || []).filter((_, j) => huvud.hourly.time[j].startsWith(tider[i]))));
   const askRisk = kod >= 95 ? "hög" : arTal(cape) && cape > 800 ? "medel" : arTal(cape) && cape > 300 ? "låg" : "ingen";
   const askFarg = { hög: "var(--fara)", medel: "var(--boj)", låg: "var(--gran)", ingen: "var(--gran)" }[askRisk];
   const uvText = !arTal(uv) ? "" : uv < 3 ? "Låg" : uv < 6 ? "Måttlig" : uv < 8 ? "Hög, smörj in dig" : "Mycket hög";
@@ -2285,7 +2435,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
   </div>`;
 
   // Snö
-  const vinterTid = new Date().getMonth() + 1 >= 10 || new Date().getMonth() + 1 <= 5;
+  const vinterTid = svManad() >= 10 || svManad() <= 5;
   if (!VINTER.includes(aktivitet) && vinterTid && arTal(snoNu) && snoNu > 0.01) {
     const cm = arTal(snoNu) ? snoNu * 100 : null;
     const sb = cm && cm >= 2 ? snoBedomning(huvud, i0) : null;
@@ -2305,7 +2455,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
 
   // Vatten, vågor, vattenstånd
   if (vatten || hav) {
-    if (hav) {
+    if (hav?.hourly?.time) {
       const ht = hav.hourly;
       const idx = ht.time.findIndex(t => t >= `${forsta}T12:00`);
       const nara = (arr) => { if (!arr) return null; for (let k = Math.max(0, idx); k < arr.length; k++) if (arTal(arr[k])) return arr[k]; return minv(arr) === null ? null : arr.find(arTal); };
@@ -2339,7 +2489,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
 
   // Norrsken
   if (morker && !VINTER.includes(aktivitet)) {
-    const natt = huvud.hourly.time.map((t, j) => ({ t, moln: huvud.hourly.cloud_cover[j] }))
+    const natt = huvud.hourly.time.map((t, j) => ({ t, moln: huvud.hourly.cloud_cover?.[j] }))
       .filter(x => (x.t.startsWith(forsta) && x.t.slice(11, 13) >= "20") || (x.t > forsta && x.t.slice(11, 13) <= "02" && x.t.slice(0, 10) === tider[urval[0] + 1]));
     const moln = medel(natt.map(x => x.moln));
     const lat = p.latitude;
@@ -2390,7 +2540,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
         rader.push(`Lössnö ${li}/10: ${tal(L0.total, " cm", L0.total < 10 && L0.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen${arTal(L0.djup) ? `, ${Math.round(L0.djup * 100)} cm snödjup` : ""}${L0.skare ? ", risk för skare" : ""}`);
       }
     }
-    if (senastBasta) rader.push(senastBasta);
+    if (senastBasta && aktivitet !== BARA) rader.push(senastBasta);
     if (location.protocol === "https:") rader.push(location.origin + location.pathname);
     delaText = rader.join("\n");
   }
@@ -2418,26 +2568,28 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
   // Länkar för det som inte går att hämta direkt
   const lankar = [];
   if (vatten) lankar.push(lankKnapp(`https://www.marinetraffic.com/en/ais/home/centerx:${p.longitude.toFixed(3)}/centery:${p.latitude.toFixed(3)}/zoom:11`, "Fartyg i närheten"));
-  if (aktivitet === "Snöskoter") lankar.push(lankKnapp("https://www.skoterleder.org", "Skoterleder"), ...(isData ? [] : [lankKnapp("https://skridskonet.se", "Isläge")]));
+  if (aktivitet === "Snöskoter") lankar.push(lankKnapp("https://skoterleder.org", "Skoterleder"), ...(isData ? [] : [lankKnapp("https://www.skridsko.net", "Israpporter")]));
   if (aktivitet === "Skidor") lankar.push(lankKnapp("https://lavinprognoser.se", "Lavinprognoser"));
-  if (aktivitet === "Fiske" && vinterTid) lankar.push(lankKnapp("https://skridskonet.se", "Isläge"));
+  if (aktivitet === "Fiske" && vinterTid && !isData) lankar.push(lankKnapp("https://www.skridsko.net", "Israpporter"));
   if (lankar.length) h += `<div class="sektion"><div style="font-weight:600">Kolla också</div><div class="lankar">${lankar.join("")}</div></div>`;
   h += `<p class="liten dim" style="margin:0">Data från Open-Meteo, som samlar modellerna från YR, ECMWF, DWD, DMI, UK Met Office och NOAA. Kolla alltid SMHI:s varningar innan du ger dig ut på sjön eller i fjällen.</p>`;
   return h;
 }
 
 // ---------- Båthamn ----------
-let valdHamn = null;
+let valdHamn = null, hamnNr = 0;
 async function visaHamn() {
   const knapp = $("hamnsok"), res = $("hamnresultat");
   const namn = $("hamn").value.trim();
   if (!namn) return;
+  const id = ++hamnNr;
   knapp.disabled = true; res.innerHTML = laddarHtml("Letar upp hamnen");
   try {
     const p = await hittaPlats(namn, "vk-hamnar", $("hamntraffar"), valdHamn,
       q => { valdHamn = kortPlats(q); $("hamn").value = q.name; sparHamnar.rita(); visaHamn(); });
     valdHamn = p;
     const [hav, vader] = await Promise.all([hamtaHav(p.latitude, p.longitude), hamtaHuvud(p.latitude, p.longitude).catch(() => null), hamtaVarningar()]);
+    if (id !== hamnNr) return;
     const lo = p.longitude.toFixed(4), la = p.latitude.toFixed(4);
     let h = `<div class="sektion"><div class="dim">${esc(p.admin2 || p.admin1 || "")}</div>
       <div class="kond" style="font-size:40px;font-weight:700;line-height:1.05">${esc(p.name)}</div></div>`;
@@ -2451,8 +2603,8 @@ async function visaHamn() {
         <span>${ikon("vind")}${tal(c.wind_speed_10m, " m/s")}${arTal(c.wind_gusts_10m) ? `, byar ${tal(c.wind_gusts_10m, " m/s")}` : ""}</span></div></div>`;
     }
     if (hav) {
-      const ht = hav.hourly, nu = new Date();
-      const idx = ht.time.findIndex(t => t >= `${datumStr(nu)}T${String(nu.getHours()).padStart(2, "0")}:00`);
+      const ht = hav.hourly, nuTid = svTimme();
+      const idx = ht.time.findIndex(t => t >= nuTid);
       const forst = arr => { if (!arr) return null; for (let k = Math.max(0, idx); k < arr.length; k++) if (arTal(arr[k])) return arr[k]; return null; };
       const vag = forst(ht.wave_height), sst = forst(ht.sea_surface_temperature), niva = forst(ht.sea_level_height_msl);
       h += `<div class="kort tva">
@@ -2464,15 +2616,15 @@ async function visaHamn() {
     h += `<p class="liten dim" style="margin:0">Fartygslistorna på MarineTraffic och liknande sidor är låsta och kan inte läsas in i appen, därför öppnas live-kartan i stället. Bara båtar med AIS-sändare syns. Det är alla större fartyg, men de flesta fritidsbåtar har ingen.</p>`;
     res.innerHTML = h;
   } catch (e) {
-    res.innerHTML = `<div class="meddelande m-fel" role="alert">${esc(e && e.anv ? e.anv : NATFEL)}</div>`;
-  } finally { knapp.disabled = false; }
+    if (id === hamnNr) res.innerHTML = `<div class="meddelande m-fel" role="alert">${esc(e && e.anv ? e.anv : NATFEL)}</div>`;
+  } finally { if (id === hamnNr) knapp.disabled = false; }
 }
 
-const NATFEL = "Appen får ingen kontakt med vädertjänsten och har ingen sparad prognos för platsen än. Kontrollera att du har internet och försök igen. Öppnar du filen inne i Claude blockeras internet, så öppna den via din Netlify-länk.";
+const NATFEL = "Appen får ingen kontakt med vädertjänsten och har ingen sparad prognos för platsen än. Kontrollera att du har internet och försök igen om en stund.";
 
 // ---------- Uppstart ----------
-const sparPlatser = sparLista("vk-platser", $("plats"), $("stjarna"), $("sparade"), () => hamtaPrognos());
-const sparHamnar = sparLista("vk-hamnar", $("hamn"), $("hamnstjarna"), $("sparadehamnar"), () => visaHamn());
+const sparPlatser = sparLista("vk-platser", $("plats"), $("stjarna"), $("sparade"), () => { valdPlats = null; hamtaPrognos(); });
+const sparHamnar = sparLista("vk-hamnar", $("hamn"), $("hamnstjarna"), $("sparadehamnar"), () => { valdHamn = null; visaHamn(); });
 
 function ritaVal() {
   $("aktiviteter").innerHTML = AKTIVITETER.map(a => `<button class="chip" aria-pressed="${a === aktivitet}" data-a="${esc(a)}">${esc(a)}</button>`).join("");
@@ -2492,9 +2644,10 @@ $("resultat").addEventListener("input", e => { if (e.target.id === "lae-namn" &&
 $("resultat").addEventListener("click", e => {
   const t = e.target.closest("[data-lae-ny],[data-lae-andra],[data-lae-streck],[data-lae-spara],[data-lae-avbryt],[data-lae-ta-bort]");
   if (!t) return;
-  const platser = lagra.get("vk-lae", []);
+  const platser = hamtaLae();
   if (t.hasAttribute("data-lae-ny")) laeForm = { index: null, namn: "", oppen: Array(8).fill(false) };
-  else if (t.hasAttribute("data-lae-andra")) { const k = +t.dataset.laeAndra; laeForm = { index: k, namn: platser[k].namn, oppen: [...platser[k].oppen] }; }
+  else if (t.hasAttribute("data-lae-andra")) { const k = +t.dataset.laeAndra; if (!platser[k]) return; laeForm = { index: k, namn: platser[k].namn, oppen: [...platser[k].oppen] }; }
+  else if (!laeForm) return;
   else if (t.hasAttribute("data-lae-streck")) { const k = +t.dataset.laeStreck; laeForm.oppen[k] = !laeForm.oppen[k]; }
   else if (t.hasAttribute("data-lae-avbryt")) laeForm = null;
   else if (t.hasAttribute("data-lae-ta-bort")) { platser.splice(laeForm.index, 1); lagra.set("vk-lae", platser); laeForm = null; }
@@ -2522,7 +2675,8 @@ $("har-jag-star").onclick = () => {
   navigator.geolocation.getCurrentPosition(pos => {
     knapp.disabled = false; knapp.lastChild.textContent = text;
     const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3);
-    valdPlats = { name: "Där jag står", latitude: lat, longitude: lon, admin1: "", admin2: `${String(lat).replace(".", ",")}° N, ${String(lon).replace(".", ",")}° O`, country_code: "SE" };
+    const koord = (v, plus, minus) => `${String(Math.abs(v)).replace(".", ",")}° ${v >= 0 ? plus : minus}`;
+    valdPlats = { name: "Där jag står", latitude: lat, longitude: lon, admin1: "", admin2: `${koord(lat, "N", "S")}, ${koord(lon, "O", "V")}`, country_code: "SE" };
     $("plats").value = "Där jag står"; $("traffar").hidden = true; sparPlatser.rita();
     hamtaPrognos({ tvinga: true });
   }, err => {
@@ -2533,8 +2687,11 @@ $("har-jag-star").onclick = () => {
 $("stjarna").onclick = async () => {
   let p = valdPlats;
   const namn = $("plats").value.trim();
-  const finns = lagra.get("vk-platser", []).some(q => q.namn.toLowerCase() === namn.toLowerCase());
-  if (!finns && !p) { try { p = (await sokPlats(namn))[0]; valdPlats = p; } catch (e) { p = null; } }
+  const finns = lasPlatser("vk-platser").some(q => q.namn.toLowerCase() === namn.toLowerCase());
+  if (!namn) return;
+  let natfel = false;
+  if (!finns && !p) { try { p = (await sokPlats(namn))[0] || null; if (p) valdPlats = kortPlats(p); } catch (e) { p = null; natfel = true; } }
+  if (!finns && !p) { visaToast(natfel ? "Platsen gick inte att spara utan internet. Försök igen." : `Hittade ingen plats som heter "${namn}", så den gick inte att spara.`); return; }
   sparPlatser.vaxla(p);
 };
 $("hamnsok").onclick = visaHamn;
@@ -2543,13 +2700,34 @@ $("hamn").addEventListener("input", () => { valdHamn = null; $("hamntraffar").hi
 $("hamnstjarna").onclick = async () => {
   let p = valdHamn;
   const namn = $("hamn").value.trim();
-  const finns = lagra.get("vk-hamnar", []).some(q => q.namn.toLowerCase() === namn.toLowerCase());
-  if (!finns && !p) { try { p = (await sokPlats(namn))[0]; valdHamn = p; } catch (e) { p = null; } }
+  const finns = lasPlatser("vk-hamnar").some(q => q.namn.toLowerCase() === namn.toLowerCase());
+  if (!namn) return;
+  let natfel = false;
+  if (!finns && !p) { try { p = (await sokPlats(namn))[0] || null; if (p) valdHamn = kortPlats(p); } catch (e) { p = null; natfel = true; } }
+  if (!finns && !p) { visaToast(natfel ? "Platsen gick inte att spara utan internet. Försök igen." : `Hittade ingen plats som heter "${namn}", så den gick inte att spara.`); return; }
   sparHamnar.vaxla(p);
 };
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.4", datum: "2026-12-15", andringar: [
+    "Stor felgenomgång. Rättat: appen kunde krascha vid start om sparad data i telefonen hade blivit trasig. Nu hoppas det som är trasigt över.",
+    "Rättat: knappen kunde fastna på \"Hämtar prognos…\" om du bytte plats medan prognosen laddade.",
+    "Rättat: \"Vädret där jag står\" visade det gamla stället om du någon gång hade sparat \"Där jag står\" med stjärnan.",
+    "Rättat: snökartan för Helgen och dagar längre fram hade för kort prognos. Nu räcker den fram till dagen du har valt.",
+    "Rättat: veckans betyg för snöskoter räknade med dagens snödjup för alla dagar. Nu har varje dag sitt eget snödjup, samma som i Jämför två dagar.",
+    "Rättat: saknades snödjupet för platsen fick skotern lågt betyg och tipset \"för lite snö\". Nu står det att snödjupet saknas.",
+    "Rättat: \"just nu\" blev fel timme om telefonen stod i en annan tidszon, t.ex. på resa utomlands. Appen räknar nu alltid i svensk tid.",
+    "Rättat: en sparad prognos som var mer än en vecka gammal visades som om den gällde idag.",
+    "Rättat: en trasig delad länk kunde krascha kartan, och en säkerhetskopia med fel i kunde stanna halvvägs. Nu säger appen hur mycket som återställdes.",
+    "Rättat: lagervalet på kartan (Karta, Terräng, Satellit) täckte rutan för en plats så att Dela inte syntes. Nu är det en smal rad.",
+    "Rättat: i mörkt läge var den vita texten på ljusgröna och ljusblå knappar svår att läsa.",
+    "Större tryckytor på de minsta knapparna, t.ex. Uppdatera, ✕ och betygen 1–10 i turloggen, som nu ligger i två rader.",
+    "Ta bort en tur kräver nu två tryck, och Spara väntar tills bilderna är sparade, så att inget försvinner av misstag.",
+    "Packlistan följer årstiden: isfiske på vintern och ingen ficklampa på sommarens hundpromenader.",
+    "Länkarna till Skridskonätet, skoterleder.org och SMHI:s varningar går till rätt adresser.",
+    "Delningstexten tar inte längre med bästa tiden från en annan plats, och prognosen ritas inte om medan du skriver i lä-hittaren.",
+  ] },
   { nr: "2.3", datum: "2026-12-15", andringar: [
     "Ny knapp, Vädret där jag står: hämtar prognosen för exakt där du är just nu, t.ex. ute på fjället eller sjön.",
   ] },
@@ -2674,6 +2852,7 @@ $("resultat").addEventListener("change", e => {
   const el = $("jamfor-kort");
   if (el) { el.outerHTML = jamforHtml(); $(e.target.id)?.focus(); }
 });
+$("resultat").addEventListener("click", () => setTimeout(visaSenare, 0));
 $("uppdaterad-visa").onclick = () => visaFlik("nytt");
 $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set("vk-sedd-version", AKTUELL); $("nytt-prick").hidden = true; };
 
@@ -2681,7 +2860,7 @@ $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set
 // räknas som att de redan har senaste versionen.
 (() => {
   const sedd = lagra.get("vk-sedd-version", null);
-  const forsta = !lagra.get("vk-platser", []).length && !lagra.get("vk-cache", null) && sedd === null;
+  const forsta = !lasPlatser("vk-platser").length && !lagra.get("vk-cache", null) && sedd === null;
   if (forsta) { lagra.set("vk-sedd-version", AKTUELL); }
   else if (sedd !== AKTUELL) {
     $("uppdaterad-text").textContent = `Appen har uppdaterats till version ${AKTUELL}.`;
@@ -2691,7 +2870,7 @@ $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set
 })();
 aktivitet = lagra.get("vk-akt", aktivitet);
 if (!AKTIVITETER.includes(aktivitet)) aktivitet = BARA;
-const forstaSparad = lagra.get("vk-platser", [])[0];
+const forstaSparad = lasPlatser("vk-platser")[0];
 if (forstaSparad) $("plats").value = forstaSparad.namn;
 ritaVal(); sparPlatser.rita(); sparHamnar.rita();
 hamtaPrognos(); // visar sparad prognos direkt och uppdaterar i bakgrunden
