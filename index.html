@@ -207,6 +207,10 @@ button { font: inherit; color: inherit; }
 .larde { font-size: 14px; color: var(--dim); margin-top: 10px; }
 .aktkort .larde { color: var(--morkt-dim); }
 .aktkort .lnk { color: var(--morkt-dim); padding: 0; }
+#sno-karta { height: 380px; border-radius: 12px; margin-top: 12px; overflow: hidden; z-index: 0; position: relative; }
+.skala-farg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); margin-top: 8px; }
+.skala-farg i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #C0392B, #E3B23C, #7DB46C, #2F7D5B); }
+.leaflet-popup-content { font: 14px/1.4 var(--text); }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -686,6 +690,7 @@ function visa() {
   try { innehall = rendera({ ...nu, vatten, morker, varnTraffar }); }
   catch (e) { innehall = `<div class="meddelande m-fel" role="alert">Prognosen gick inte att visa. Tryck på Uppdatera för att hämta den på nytt.</div>`; }
   $("resultat").innerHTML = stampelHtml() + varningarHtml(nu.p) + innehall;
+  if (snoKarta.oppen && $("sno-karta")) visaKarta();
 }
 
 async function hamtaPrognos({ tvinga = false } = {}) {
@@ -1184,6 +1189,107 @@ $("vy-turer").addEventListener("click", e => {
   ritaTurer();
 });
 
+// ---------- Snökarta ----------
+// Lössnö-index i ett rutnät på 7 x 7 punkter runt platsen, ritat på en karta.
+let kartDag = null;
+const snoKarta = { oppen: false, data: null, nyckel: null, karta: null };
+const NAT = { n: 7, dLat: 0.45, dLon: 0.95 };
+
+function laddaKartbibliotek() {
+  if (window.L) return Promise.resolve();
+  return new Promise((ok, fel) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";
+    document.head.appendChild(css);
+    const js = document.createElement("script");
+    js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    js.onload = () => ok();
+    js.onerror = () => fel(new Error("karta"));
+    document.head.appendChild(js);
+  });
+}
+
+async function hamtaSnoNat(p) {
+  const pts = [];
+  for (let i = 0; i < NAT.n; i++) for (let j = 0; j < NAT.n; j++)
+    pts.push([p.latitude + NAT.dLat - (2 * NAT.dLat * i) / (NAT.n - 1), p.longitude - NAT.dLon + (2 * NAT.dLon * j) / (NAT.n - 1)]);
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(x => x[0].toFixed(3)).join(",")}&longitude=${pts.map(x => x[1].toFixed(3)).join(",")}`
+    + `&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=3&forecast_days=3&hourly=snowfall,temperature_2m,wind_speed_10m,snow_depth`;
+  const d = await medForsok(() => hamtaJson(url, 20000));
+  return { pts, lista: Array.isArray(d) ? d : [d], tid: Date.now() };
+}
+
+const tokenFarg = namn => getComputedStyle(document.documentElement).getPropertyValue(namn).trim();
+function indexFarg(v) {
+  return v >= 8 ? "#2F7D5B" : v >= 6 ? "#7DB46C" : v >= 4 ? "#E3B23C" : "#C0392B";
+}
+function riktningTill(fran, till) {
+  const dy = (till[0] - fran[0]) * 111, dx = (till[1] - fran[1]) * 111 * Math.cos(fran[0] * Math.PI / 180);
+  const km = Math.round(Math.hypot(dx, dy));
+  const g = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+  return { km, ord: STRECK_FRAN[streckIndex(g)] };
+}
+
+async function visaKarta() {
+  const box = $("sno-karta"), st = $("sno-karta-status"), knapp = document.querySelector("[data-sno-karta]");
+  if (!box || !nu || !kartDag) return;
+  snoKarta.oppen = true;
+  if (knapp) knapp.closest("div").hidden = true;
+  const nyckel = cacheNyckel(nu.p);
+  const behoverData = !snoKarta.data || snoKarta.nyckel !== nyckel || Date.now() - snoKarta.data.tid > 30 * 60e3;
+  if (behoverData || !window.L) st.innerHTML = laddarHtml("Räknar lössnö i området");
+  try {
+    await laddaKartbibliotek();
+    if (behoverData) { snoKarta.data = await hamtaSnoNat(nu.p); snoKarta.nyckel = nyckel; }
+    if (!$("sno-karta")) return; // sidan hann ritas om
+    ritaKarta();
+  } catch (e) {
+    const s2 = $("sno-karta-status");
+    if (s2) s2.innerHTML = `<div class="meddelande m-fel" style="margin-top:10px">Snökartan gick inte att ladda. Den behöver internet. Tryck på Visa snökartan för att försöka igen.</div>`;
+    if ($("sno-karta")) $("sno-karta").hidden = true;
+    const k2 = document.querySelector("[data-sno-karta]"); if (k2) k2.closest("div").hidden = false;
+    snoKarta.oppen = false;
+  }
+}
+
+function ritaKarta() {
+  const box = $("sno-karta"), st = $("sno-karta-status");
+  const { pts, lista } = snoKarta.data;
+  const lk = korrektion(aktivitet, "lossno");
+  const celler = [];
+  lista.forEach((d, k) => {
+    if (!d?.hourly?.time || !(arTal(d.elevation) && d.elevation > 1)) return; // hoppa över hav
+    const H = d.hourly;
+    const ref = kartDag.arIdag ? H.time.findIndex(t => t.startsWith(datumStr(new Date()) + "T" + String(new Date().getHours()).padStart(2, "0"))) : H.time.indexOf(`${kartDag.forsta}T10:00`);
+    const L0 = lossnoIndex({ hourly: H }, ref);
+    if (!L0) return;
+    let v = justera(L0.index, lk.varde);
+    if (L0.skare) v = Math.min(v, 3);
+    if (L0.forLite) v = Math.min(v, 2);
+    celler.push({ pt: pts[k], v, L: L0, hojd: d.elevation });
+  });
+  if (!celler.length) { st.innerHTML = `<p class="dim" style="margin:10px 0 0">Ingen snödata för området just nu.</p>`; box.hidden = true; return; }
+  const bast = celler.reduce((a, b) => (b.v > a.v || (b.v === a.v && b.L.total > a.L.total) ? b : a));
+  const centrum = [nu.p.latitude, nu.p.longitude];
+  const r = riktningTill(centrum, bast.pt);
+  const har = celler.find(c => Math.abs(c.pt[0] - centrum[0]) < 0.01 && Math.abs(c.pt[1] - centrum[1]) < 0.01);
+  st.innerHTML = `<p style="margin:10px 0 0;font-size:16px"><b>Bäst: ${r.km < 5 ? `här vid ${esc(nu.p.name)}` : `ca ${r.km} km ${r.ord} om ${esc(nu.p.name)}`}, ${bast.v}/10.</b>${har && har !== bast ? ` Här: ${har.v}/10.` : ""}</p>`;
+  box.hidden = false; $("sno-karta-skala").hidden = false;
+  if (snoKarta.karta) { try { snoKarta.karta.remove(); } catch (e) { /* redan borta */ } }
+  const halvLat = NAT.dLat / (NAT.n - 1), halvLon = NAT.dLon / (NAT.n - 1);
+  const karta = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
+  snoKarta.karta = karta;
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 13, attribution: "© OpenStreetMap" }).addTo(karta);
+  celler.forEach(c => {
+    const omr = [[c.pt[0] - halvLat, c.pt[1] - halvLon], [c.pt[0] + halvLat, c.pt[1] + halvLon]];
+    L.rectangle(omr, { stroke: c === bast, color: "#1F3A44", weight: 3, fillColor: indexFarg(c.v), fillOpacity: 0.5 })
+      .bindPopup(`<b>Lössnö ${c.v}/10</b><br>${tal(c.L.total, " cm", c.L.total < 10 && c.L.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen<br>Snödjup ${arTal(c.L.djup) ? Math.round(c.L.djup * 100) + " cm" : "–"}<br>Höjd ca ${Math.round(c.hojd)} m${c.L.skare ? "<br><b>Risk för skare</b>" : ""}`)
+      .addTo(karta);
+  });
+  L.circleMarker(centrum, { radius: 7, color: "#fff", weight: 2, fillColor: "#1F3A44", fillOpacity: 1 }).bindPopup(esc(nu.p.name)).addTo(karta);
+  karta.fitBounds([[centrum[0] - NAT.dLat - halvLat, centrum[1] - NAT.dLon - halvLon], [centrum[0] + NAT.dLat + halvLat, centrum[1] + NAT.dLon + halvLon]]);
+}
+
 // ---------- Lössnö-index ----------
 // Räknar på nysnö senaste 3 dygnen (nyast väger mest), hur kallt det har varit
 // sedan dess, hur mycket det har blåst och hur djup snön är.
@@ -1372,6 +1478,15 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
   if (VINTER.includes(aktivitet)) {
     const ref = arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`);
     h += lossnoHtml(lossnoIndex(huvud, ref), arIdag, forsta);
+    kartDag = { forsta, arIdag };
+    h += `<div class="kort" id="sno-karta-kort">
+      <div class="kortrubrik">${ikon("berg")} Snökarta</div>
+      <p style="margin:8px 0 0;font-size:15px">Var lössnön troligen är bäst i ett område på ca 10 × 10 mil runt platsen, ${arIdag ? "just nu" : `kl. 10 ${esc(etikett(forsta).toLowerCase())}`}. Tryck på en ruta för detaljer.</p>
+      <div id="sno-karta-status"></div>
+      <div id="sno-karta" hidden></div>
+      <div class="skala-farg" id="sno-karta-skala" hidden><span>Dålig</span><i></i><span>Puder</span></div>
+      <div style="margin-top:12px"><button class="knapp2" data-sno-karta>Visa snökartan</button></div>
+    </div>`;
   }
 
   // Snö
@@ -1594,6 +1709,11 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "1.6", datum: "2026-12-15", andringar: [
+    "Snökarta för snöskoter och skidor: lössnö-index i ett rutnät på ca 10 × 10 mil runt platsen, färgat på en karta från dålig till puder.",
+    "Appen visar var det är bäst och hur långt dit det är, t.ex. \"Bäst: ca 25 km nordväst om Köpmanholmen, 8/10\".",
+    "Tryck på en ruta för nysnö, snödjup och höjd. Kartan använder din inlärda justering från turloggen.",
+  ] },
   { nr: "1.5", datum: "2026-12-15", andringar: [
     "Ny flik, Turer: logga hur turen faktiskt blev, med betyg 1–10 och för skoter och skidor även lössnön.",
     "Appen sparar sin egen prognos för dagen och jämför med ditt betyg.",
@@ -1663,6 +1783,7 @@ function visaFlik(namn) {
 for (const f of Object.keys(FLIKAR)) $("flik-" + f).onclick = () => visaFlik(f);
 $("fot-nytt").onclick = () => visaFlik("nytt");
 $("resultat").addEventListener("click", e => { if (e.target.closest("[data-logga-tur]")) oppnaTurForm(); });
+$("resultat").addEventListener("click", e => { if (e.target.closest("[data-sno-karta]")) visaKarta(); });
 $("uppdaterad-visa").onclick = () => visaFlik("nytt");
 $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set("vk-sedd-version", AKTUELL); $("nytt-prick").hidden = true; };
 
