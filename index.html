@@ -211,6 +211,11 @@ button { font: inherit; color: inherit; }
 .skala-farg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); margin-top: 8px; }
 .skala-farg i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #C0392B, #E3B23C, #7DB46C, #2F7D5B); }
 .leaflet-popup-content { font: 14px/1.4 var(--text); }
+.aktkort .knapp2 { border-color: var(--morkt-fg); color: var(--morkt-fg); }
+.aktkort-knappar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+.dela-ruta { margin-top: 12px; }
+.dela-ruta textarea { width: 100%; min-height: 150px; font: 14px/1.45 var(--text); padding: 10px; border-radius: 10px; border: 1px solid var(--linje); background: var(--kort); color: var(--fg); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; z-index: 20; max-width: calc(100% - 32px); text-align: center; }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -910,6 +915,7 @@ function timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar }) {
   const bastaText = !bast ? "Det är mörkt resten av dagen." :
     bast.snitt >= 6 ? `Bästa tiden: kl. ${String(timmar[bast.k].h).padStart(2, "0")}–${String((timmar[bast.k + fonster - 1].h + 1) % 24).padStart(2, "0")}.` :
     "Inga riktigt bra timmar för det här, men de markerade är minst dåliga.";
+  senastBasta = bast && bast.snitt >= 6 ? bastaText : null;
   const dagNamn = arIdag ? "idag" : etikett(forsta).toLowerCase();
   const nederbord = t => arTal(t.sno) && t.sno >= 0.1 ? `${tal(t.sno, "", 1)} cm snö` : arTal(t.regn) && t.regn >= 0.1 ? `${tal(t.regn, "", 1)} mm` : "";
   return `<div class="sektion">
@@ -1189,6 +1195,30 @@ $("vy-turer").addEventListener("click", e => {
   ritaTurer();
 });
 
+// ---------- Dela prognosen ----------
+let delaText = "", senastBasta = null;
+function visaToast(text) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.setAttribute("role", "status"); t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+async function dela() {
+  if (!delaText) return;
+  if (navigator.share) {
+    try { await navigator.share({ text: delaText }); return; }
+    catch (e) { if (e.name === "AbortError") return; } // avbrutet av dig, inget fel
+  }
+  try { await navigator.clipboard.writeText(delaText); visaToast("Kopierat. Klistra in i ett meddelande."); return; }
+  catch (e) { /* kopiering stöds inte, visa texten i stället */ }
+  const ruta = $("dela-ruta");
+  if (!ruta) return;
+  ruta.hidden = false;
+  ruta.innerHTML = `<div class="liten" style="margin-bottom:6px">Markera texten och kopiera den:</div><textarea id="dela-text" readonly></textarea>`;
+  $("dela-text").value = delaText;
+  $("dela-text").select();
+}
+
 // ---------- Snökarta ----------
 // Lössnö-index i ett rutnät på 7 x 7 punkter runt platsen, ritat på en karta.
 let kartDag = null;
@@ -1452,7 +1482,11 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
     ${korr.varde ? `<div class="larde">Justerat ${tecken(korr.varde)} efter ${korr.antal} av dina ${esc(turOrd(aktivitet))}.</div>` : ""}
     ${tips.length ? `<ul>${tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
     ${PACKA[aktivitet] ? `<div class="pack">${PACKA[aktivitet].map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
-    <div style="margin-top:14px"><button class="lnk" data-logga-tur>Varit ute? Logga hur turen blev</button></div>
+    <div class="aktkort-knappar">
+      <button class="knapp2" data-dela>Dela prognosen</button>
+      <button class="lnk" data-logga-tur>Varit ute? Logga turen</button>
+    </div>
+    <div class="dela-ruta" id="dela-ruta" hidden></div>
   </div>`;
 
   // Timme för timme
@@ -1575,6 +1609,29 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
       </div>
       <div class="kort" style="padding-block:4px;overflow-x:auto"><table class="tabell">${kallRader}</table></div>
     </div>`;
+  }
+
+  // Text att dela
+  {
+    const rader = [];
+    const datumDel = `${etikett(forsta).toLowerCase()}${urval.length > 1 ? ` till ${etikett(tider[urval[urval.length - 1]]).toLowerCase()}` : ""}`;
+    rader.push(`Väderkoll: ${platsText(p)}, ${period === "Idag" ? "idag" : `${period.toLowerCase()} (${datumDel})`}`);
+    for (const t of varnTraffar.filter(x => x.kod !== "MESSAGE")) rader.push(`${NIVA_NAMN[t.kod]}: ${t.a.eventDescription?.sv || t.w.event?.sv || "vädervarning"}`);
+    rader.push(`${aktivitet}: ${betyg}/10, ${betyg >= 8 ? "riktigt bra förhållanden" : betyg >= 6 ? "helt okej" : betyg >= 4 ? "det går, men finns bättre dagar" : "dåliga förhållanden"}`);
+    rader.push(`${grad(tmin)} till ${grad(tmax)}${arTal(kmin) ? ` (känns som ${grad(kmin)})` : ""}, vind ${tal(vind, " m/s")}${rikt ? ` från ${rikt}` : ""}${arTal(by) ? `, byar ${tal(by, " m/s")}` : ""}`);
+    if (arTal(regn) && regn >= 0.5) rader.push(`Nederbörd ${tal(regn, " mm", regn % 1 ? 1 : 0)}`);
+    if (VINTER.includes(aktivitet)) {
+      const L0 = lossnoIndex(huvud, arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`));
+      if (L0) {
+        let li = justera(L0.index, korrektion(aktivitet, "lossno").varde);
+        if (L0.skare) li = Math.min(li, 3);
+        if (L0.forLite) li = Math.min(li, 2);
+        rader.push(`Lössnö ${li}/10: ${tal(L0.total, " cm", L0.total < 10 && L0.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen${arTal(L0.djup) ? `, ${Math.round(L0.djup * 100)} cm snödjup` : ""}${L0.skare ? ", risk för skare" : ""}`);
+      }
+    }
+    if (senastBasta) rader.push(senastBasta);
+    if (location.protocol === "https:") rader.push(location.origin + location.pathname);
+    delaText = rader.join("\n");
   }
 
   // Veckan
@@ -1709,6 +1766,10 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "1.7", datum: "2026-12-15", andringar: [
+    "Ny knapp, Dela prognosen, under betyget: skickar en kort sammanfattning via telefonens delningsmeny, t.ex. till kompisarna i Messenger eller SMS.",
+    "Sammanfattningen tar med plats, betyg, temperatur, vind, SMHI-varningar, lössnö och bästa tiden, plus en länk till appen.",
+  ] },
   { nr: "1.6", datum: "2026-12-15", andringar: [
     "Snökarta för snöskoter och skidor: lössnö-index i ett rutnät på ca 10 × 10 mil runt platsen, färgat på en karta från dålig till puder.",
     "Appen visar var det är bäst och hur långt dit det är, t.ex. \"Bäst: ca 25 km nordväst om Köpmanholmen, 8/10\".",
@@ -1784,6 +1845,7 @@ for (const f of Object.keys(FLIKAR)) $("flik-" + f).onclick = () => visaFlik(f);
 $("fot-nytt").onclick = () => visaFlik("nytt");
 $("resultat").addEventListener("click", e => { if (e.target.closest("[data-logga-tur]")) oppnaTurForm(); });
 $("resultat").addEventListener("click", e => { if (e.target.closest("[data-sno-karta]")) visaKarta(); });
+$("resultat").addEventListener("click", e => { if (e.target.closest("[data-dela]")) dela(); });
 $("uppdaterad-visa").onclick = () => visaFlik("nytt");
 $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set("vk-sedd-version", AKTUELL); $("nytt-prick").hidden = true; };
 
