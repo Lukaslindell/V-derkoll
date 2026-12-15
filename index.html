@@ -61,7 +61,7 @@ h1 { font: 700 40px/1 var(--display); margin: 0; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--gran); outline-offset: 2px; }
 
-.vaxel { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--kort); border: 1px solid var(--linje); border-radius: 999px; padding: 4px; margin-bottom: 22px; }
+.vaxel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--kort); border: 1px solid var(--linje); border-radius: 999px; padding: 4px; margin-bottom: 22px; }
 .vaxel button { border: 0; background: transparent; padding: 9px; border-radius: 999px; font-weight: 600; cursor: pointer; }
 .vaxel button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
 
@@ -193,6 +193,20 @@ button { font: inherit; color: inherit; }
 .kompass-val button { border: 1px solid var(--linje); background: var(--kort); color: var(--fg); border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 15px; }
 .kompass-val button[aria-pressed="true"] { background: var(--regn); color: #fff; border-color: var(--regn); }
 .kompass-val .mitt { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); text-align: center; line-height: 1.2; }
+.vaxel button { padding-inline: 4px; font-size: 15px; }
+.skala { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.skala button { border: 1px solid var(--linje); background: var(--kort); color: var(--fg); border-radius: 8px; height: 44px; font-weight: 600; cursor: pointer; padding: 0; }
+.skala button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.tur-form { display: flex; flex-direction: column; gap: 14px; }
+.tur-form label, .tur-form .etikett { margin: 0; }
+.tur-form input, .tur-form select { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--linje); border-radius: 10px; background: var(--bg); color: var(--fg); width: 100%; margin-top: 6px; }
+.tur { display: flex; flex-direction: column; gap: 4px; padding-block: 12px; border-top: 1px solid var(--linje); }
+.tur:first-child { border-top: 0; }
+.tur-topp { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.jamfor { display: flex; gap: 14px; font-size: 14px; }
+.larde { font-size: 14px; color: var(--dim); margin-top: 10px; }
+.aktkort .larde { color: var(--morkt-dim); }
+.aktkort .lnk { color: var(--morkt-dim); padding: 0; }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -213,6 +227,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
   <div class="vaxel" role="tablist">
     <button id="flik-vader" role="tab" aria-selected="true">Väder</button>
     <button id="flik-hamn" role="tab" aria-selected="false">Båthamn</button>
+    <button id="flik-turer" role="tab" aria-selected="false">Turer</button>
     <button id="flik-nytt" role="tab" aria-selected="false">Nytt<span class="prick" id="nytt-prick" hidden></span></button>
   </div>
 
@@ -263,6 +278,17 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
     </div>
     <button class="huvudknapp" id="hamnsok">Visa hamnen</button>
     <div id="hamnresultat" class="stack"></div>
+  </section>
+
+  <!-- TURLOGG -->
+  <section id="vy-turer" class="stack" hidden>
+    <div>
+      <h2 class="kond" style="font-size:32px;margin:0">Turlogg</h2>
+      <p class="dim" style="margin:6px 0 0">Logga hur turen faktiskt blev. Efter tre turer av samma slag börjar appen justera sina betyg efter dig.</p>
+    </div>
+    <div id="tur-ny"></div>
+    <div id="tur-larande"></div>
+    <div id="tur-lista"></div>
   </section>
 
   <!-- NYTT I APPEN -->
@@ -1023,6 +1049,141 @@ function ritaOmLae() {
   if (el && laeSenast) el.outerHTML = laeHtml(laeSenast);
 }
 
+// ---------- Turlogg som lär sig ----------
+// Varje tur sparar ditt betyg och appens betyg för samma dag. Skillnaden används
+// för att justera appens betyg, men först efter minst 3 turer av samma slag.
+const MIN_TURER = 3;
+const hamtaTurer = () => lagra.get("vk-turer", []);
+
+function korrektion(akt, falt) {
+  const app = falt === "lossno" ? "lossnoApp" : "betygApp", din = falt === "lossno" ? "lossnoDin" : "betygDin";
+  const lista = hamtaTurer().filter(t => t.akt === akt && arTal(t[app]) && arTal(t[din])).sort((a, b) => b.datum.localeCompare(a.datum));
+  if (lista.length < MIN_TURER) return { varde: 0, antal: lista.length, snitt: null };
+  let summa = 0, vikt = 0;
+  lista.slice(0, 20).forEach((t, k) => { const w = k < 5 ? 1 : 0.5; summa += w * (t[din] - t[app]); vikt += w; });
+  const snitt = summa / vikt;
+  const varde = Math.abs(snitt) < 0.5 ? 0 : Math.max(-3, Math.min(3, Math.round(snitt)));
+  return { varde, antal: lista.length, snitt };
+}
+const justera = (v, k) => Math.max(1, Math.min(10, v + k));
+const tecken = n => (n > 0 ? `+${n}` : `${n}`);
+const turOrd = akt => akt === "Snöskoter" ? "skoterturer" : akt === "Skidor" ? "skidturer" : `turer (${akt.toLowerCase()})`;
+
+function dagDataFran(huvud, hav, i) {
+  const d = huvud.daily, iso = d.time[i];
+  const k = huvud.hourly.time.indexOf(`${iso}T12:00`);
+  const vag = hav?.daily?.time ? hav.daily.wave_height_max?.[hav.daily.time.indexOf(iso)] : undefined;
+  return { tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], vind: d.wind_speed_10m_max[i], by: d.wind_gusts_10m_max[i],
+    regn: d.precipitation_sum[i], kod: d.weather_code[i], snofall: d.snowfall_sum?.[i], sno: huvud.hourly.snow_depth?.[k], vag };
+}
+
+// Appens ojusterade betyg för en dag, så att turen kan jämföras med det
+function appPrognos(iso, akt) {
+  if (!nu?.huvud) return null;
+  const i = nu.huvud.daily.time.indexOf(iso);
+  if (i < 0) return null;
+  const traffar = varn?.lista ? varningarForPlats(nu.p, varn.lista) : [];
+  const betygApp = Math.min(varnTak(traffar, iso, iso).tak, betygDag(akt, dagDataFran(nu.huvud, nu.hav, i)).betyg);
+  let lossnoApp = null;
+  if (VINTER.includes(akt)) {
+    const idagIso = datumStr(new Date());
+    const ref = iso === idagIso ? nu.huvud.hourly.time.findIndex(t => t.startsWith(idagIso + "T" + String(new Date().getHours()).padStart(2, "0"))) : nu.huvud.hourly.time.indexOf(`${iso}T10:00`);
+    lossnoApp = lossnoIndex(nu.huvud, ref)?.index ?? null;
+  }
+  return { betygApp, lossnoApp, plats: nu.p.name };
+}
+
+let turForm = null; // { datum, akt, plats, betygDin, lossnoDin, anteckning }
+
+function skalaHtml(falt, valt) {
+  return `<div class="skala" role="group">${Array.from({ length: 10 }, (_, k) => k + 1).map(n =>
+    `<button type="button" data-tur-skala="${falt}" data-v="${n}" aria-pressed="${valt === n}">${n}</button>`).join("")}</div>`;
+}
+
+function ritaTurer() {
+  const idagIso = datumStr(new Date());
+  // Formulär eller knapp
+  if (turForm) {
+    const pr = nu?.p && turForm.plats.trim().toLowerCase() === nu.p.name.toLowerCase() ? appPrognos(turForm.datum, turForm.akt) : null;
+    const vinter = VINTER.includes(turForm.akt);
+    $("tur-ny").innerHTML = `<div class="kort tur-form">
+      <div class="kortrubrik">Logga en tur</div>
+      <label for="tur-datum">Datum<input type="date" id="tur-datum" value="${esc(turForm.datum)}" max="${idagIso}"></label>
+      <label for="tur-akt">Aktivitet<select id="tur-akt">${AKTIVITETER.map(a => `<option ${a === turForm.akt ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
+      <label for="tur-plats">Plats<input id="tur-plats" value="${esc(turForm.plats)}" autocomplete="off"></label>
+      <div><span class="etikett">Hur bra var turen? 1 = usel, 10 = perfekt</span>${skalaHtml("betygDin", turForm.betygDin)}</div>
+      ${vinter ? `<div><span class="etikett">Hur bra var lössnön?</span>${skalaHtml("lossnoDin", turForm.lossnoDin)}</div>` : ""}
+      <label for="tur-ant">Anteckning (valfritt)<input id="tur-ant" value="${esc(turForm.anteckning)}" placeholder="t.ex. vindpackat på myren, puder i skogen" autocomplete="off"></label>
+      <div class="liten ${pr ? "" : "dim"}">${pr ? `Appen gav ${pr.betygApp}/10${arTal(pr.lossnoApp) ? ` och lössnö-index ${pr.lossnoApp}/10` : ""} för den dagen, före justering. Det sparas med turen.`
+        : "Appen har ingen prognos sparad för den dagen och platsen. Turen sparas, men används inte för att lära appen. Hämta prognosen för platsen först, eller logga senast 3 dagar efter turen."}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="knapp2 fylld" data-tur-spara>Spara turen</button>
+        <button class="knapp2" data-tur-avbryt>Avbryt</button>
+      </div>
+      <div class="liten" id="tur-fel" style="color:var(--fara)"></div>
+    </div>`;
+  } else {
+    $("tur-ny").innerHTML = `<button class="huvudknapp" style="margin-top:0" data-tur-ny>Logga en tur</button>`;
+  }
+  // Vad appen har lärt sig
+  const turer = hamtaTurer();
+  const akter = [...new Set(turer.map(t => t.akt))];
+  $("tur-larande").innerHTML = !akter.length ? "" : `<div class="kort"><div class="kortrubrik">Det här har appen lärt sig</div>
+    ${akter.map(a => {
+      const k = korrektion(a, "betyg"), l = VINTER.includes(a) ? korrektion(a, "lossno") : null;
+      const rad = (namn, kk) => kk.antal < MIN_TURER ? `${namn}: ${kk.antal} av ${MIN_TURER} turer med prognos, behöver ${MIN_TURER - kk.antal} till innan appen börjar justera.`
+        : kk.varde === 0 ? `${namn}: appen träffar bra, ingen justering behövs (${kk.antal} turer).`
+        : `${namn}: appen har i snitt gett ${tal(Math.abs(kk.snitt), "", 1)} för ${kk.snitt > 0 ? "lågt" : "högt"}. Justeras med ${tecken(kk.varde)} (${kk.antal} turer).`;
+      return `<div style="margin-top:10px"><b>${esc(a)}</b><div class="liten">${esc(rad("Betyget", k))}</div>${l ? `<div class="liten">${esc(rad("Lössnö-indexet", l))}</div>` : ""}</div>`;
+    }).join("")}</div>`;
+  // Listan
+  $("tur-lista").innerHTML = !turer.length ? `<p class="dim" style="margin:0">Inga turer loggade än. Logga nästa tur när du kommer hem.</p>`
+    : `<div class="kort" style="padding-block:4px">${[...turer].sort((a, b) => b.datum.localeCompare(a.datum)).map(t => `<div class="tur">
+      <div class="tur-topp"><b>${esc(t.akt)}, ${esc(t.plats)}</b><span class="liten dim">${esc(versionDatum(t.datum))}</span></div>
+      <div class="jamfor"><span>Du: <b>${t.betygDin}/10</b></span><span class="dim">Appen: ${arTal(t.betygApp) ? `${t.betygApp}/10` : "–"}</span>
+        ${arTal(t.lossnoDin) ? `<span>Lössnö: <b>${t.lossnoDin}</b>${arTal(t.lossnoApp) ? ` <span class="dim">(appen ${t.lossnoApp})</span>` : ""}</span>` : ""}</div>
+      ${t.anteckning ? `<div class="liten">${esc(t.anteckning)}</div>` : ""}
+      <div><button class="lnk" data-tur-ta-bort="${esc(t.id)}" style="padding:0">Ta bort</button></div>
+    </div>`).join("")}</div>`;
+}
+
+function oppnaTurForm() {
+  turForm = { datum: datumStr(new Date()), akt: aktivitet, plats: nu?.p?.name || $("plats").value.trim(), betygDin: null, lossnoDin: null, anteckning: "" };
+  visaFlik("turer");
+}
+
+$("vy-turer").addEventListener("input", e => {
+  if (!turForm) return;
+  if (e.target.id === "tur-plats") turForm.plats = e.target.value;
+  if (e.target.id === "tur-ant") turForm.anteckning = e.target.value;
+});
+$("vy-turer").addEventListener("change", e => {
+  if (!turForm) return;
+  if (e.target.id === "tur-datum") { turForm.datum = e.target.value || turForm.datum; ritaTurer(); }
+  if (e.target.id === "tur-akt") { turForm.akt = e.target.value; if (!VINTER.includes(turForm.akt)) turForm.lossnoDin = null; ritaTurer(); }
+  if (e.target.id === "tur-plats") ritaTurer();
+});
+$("vy-turer").addEventListener("click", e => {
+  const t = e.target.closest("[data-tur-ny],[data-tur-skala],[data-tur-spara],[data-tur-avbryt],[data-tur-ta-bort]");
+  if (!t) return;
+  if (t.hasAttribute("data-tur-ny")) { oppnaTurForm(); return; }
+  if (t.hasAttribute("data-tur-skala")) { turForm[t.dataset.turSkala] = +t.dataset.v; ritaTurer(); $("vy-turer").querySelector(`[data-tur-skala="${t.dataset.turSkala}"][data-v="${t.dataset.v}"]`)?.focus(); return; }
+  if (t.hasAttribute("data-tur-avbryt")) turForm = null;
+  if (t.hasAttribute("data-tur-ta-bort")) lagra.set("vk-turer", hamtaTurer().filter(x => x.id !== t.dataset.turTaBort));
+  if (t.hasAttribute("data-tur-spara")) {
+    const fel = !turForm.plats.trim() ? "Skriv var du var." : !turForm.betygDin ? "Välj hur bra turen var, 1–10." : "";
+    if (fel) { $("tur-fel").textContent = fel; return; }
+    const pr = nu?.p && turForm.plats.trim().toLowerCase() === nu.p.name.toLowerCase() ? appPrognos(turForm.datum, turForm.akt) : null;
+    const tur = { id: String(Date.now()), datum: turForm.datum, akt: turForm.akt, plats: turForm.plats.trim(), betygDin: turForm.betygDin,
+      lossnoDin: VINTER.includes(turForm.akt) ? turForm.lossnoDin : null, anteckning: turForm.anteckning.trim(),
+      betygApp: pr?.betygApp ?? null, lossnoApp: pr?.lossnoApp ?? null, sparad: Date.now() };
+    if (!lagra.set("vk-turer", [...hamtaTurer(), tur])) { $("tur-fel").textContent = "Turen gick inte att spara i telefonen. Kontrollera att webbplatsdata inte är blockerad."; return; }
+    turForm = null;
+    if (nu) visa(); // betygen kan ha ändrats
+  }
+  ritaTurer();
+});
+
 // ---------- Lössnö-index ----------
 // Räknar på nysnö senaste 3 dygnen (nyast väger mest), hur kallt det har varit
 // sedan dess, hur mycket det har blåst och hur djup snön är.
@@ -1058,8 +1219,12 @@ function lossnoIndex(huvud, ref) {
   return { index, total, n24, tMax48, vMax24, djup, skare, forLite, kommande };
 }
 
-function lossnoHtml(L, arIdag, forsta) {
-  if (!L) return "";
+function lossnoHtml(L0, arIdag, forsta) {
+  if (!L0) return "";
+  const lk = korrektion(aktivitet, "lossno");
+  const L = { ...L0, index: justera(L0.index, lk.varde) };
+  if (L.skare) L.index = Math.min(L.index, 3);
+  if (L.forLite) L.index = Math.min(L.index, 2);
   const ord = L.index >= 8 ? "Riktigt bra puder" : L.index >= 6 ? "Bra lössnö" : L.index >= 4 ? "Okej, men inget extra" : "Dålig lössnö";
   const farg = L.index >= 6 ? "var(--gran)" : L.index >= 4 ? "var(--boj)" : "var(--fara)";
   const kylaText = !arTal(L.tMax48) ? "–" : L.tMax48 <= -2 ? `Högst ${grad(L.tMax48)} senaste 2 dygnen, kylan håller snön lätt.` :
@@ -1082,6 +1247,7 @@ function lossnoHtml(L, arIdag, forsta) {
       <dt>Snödjup</dt><dd>${esc(djupText)}</dd>
     </dl>
     ${L.kommande >= 2 ? `<p style="margin:12px 0 0;font-size:15px"><b>${tal(L.kommande, " cm", L.kommande < 10 && L.kommande % 1 ? 1 : 0)} nysnö väntas närmaste dygnet</b>, så det kan bli bättre.</p>` : ""}
+    ${lk.varde ? `<div class="larde">Justerat ${tecken(lk.varde)} efter hur du har betygsatt lössnön på ${lk.antal} turer.</div>` : ""}
     ${kalla("Räknat på vädermodellernas snöfall, temperatur och vind. Lokalt kan det skilja mycket, särskilt mellan skog och kalfjäll.")}
   </div>`;
 }
@@ -1130,7 +1296,8 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
   });
   const bedom = urval.map(i => betygDag(aktivitet, dagData(i)));
   const vTak = varnTak(varnTraffar, tider[urval[0]], tider[urval[urval.length - 1]]);
-  const betyg = Math.min(vTak.tak, Math.round(medel(bedom.map(b => b.betyg))));
+  const korr = korrektion(aktivitet, "betyg");
+  const betyg = Math.min(vTak.tak, justera(Math.round(medel(bedom.map(b => b.betyg))), korr.varde));
   const tips = [...(vTak.text ? [vTak.text] : []), ...new Set(bedom.flatMap(b => b.tips))].slice(0, 3);
 
   // Modellerna
@@ -1176,8 +1343,10 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
       <div style="font-size:17px;font-weight:600;line-height:1.35">${betyg >= 8 ? "Riktigt bra förhållanden." : betyg >= 6 ? "Helt okej, med några saker att tänka på." : betyg >= 4 ? "Det går, men det finns bättre dagar." : "Dåliga förhållanden, fundera på en annan dag."}</div></div>
     </div>
     ${matare(10, betyg, bFarg)}
+    ${korr.varde ? `<div class="larde">Justerat ${tecken(korr.varde)} efter ${korr.antal} av dina ${esc(turOrd(aktivitet))}.</div>` : ""}
     ${tips.length ? `<ul>${tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
     ${PACKA[aktivitet] ? `<div class="pack">${PACKA[aktivitet].map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+    <div style="margin-top:14px"><button class="lnk" data-logga-tur>Varit ute? Logga hur turen blev</button></div>
   </div>`;
 
   // Timme för timme
@@ -1295,7 +1464,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, vatten, morker, varnTraff
 
   // Veckan
   const vecka = Array.from({ length: 7 }, (_, k) => i0 + k).filter(i => i < tider.length);
-  const vb = vecka.map(i => Math.min(varnTak(varnTraffar, tider[i], tider[i]).tak, betygDag(aktivitet, dagData(i)).betyg));
+  const vb = vecka.map(i => Math.min(varnTak(varnTraffar, tider[i], tider[i]).tak, justera(betygDag(aktivitet, dagData(i)).betyg, korr.varde)));
   const bast = vb.indexOf(Math.max(...vb));
   h += `<div class="sektion">
     <div style="font-weight:600">Veckans dagar för ${esc(aktivitet.toLowerCase())}</div>
@@ -1425,6 +1594,12 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "1.5", datum: "2026-12-15", andringar: [
+    "Ny flik, Turer: logga hur turen faktiskt blev, med betyg 1–10 och för skoter och skidor även lössnön.",
+    "Appen sparar sin egen prognos för dagen och jämför med ditt betyg.",
+    "Efter 3 turer av samma slag justerar appen betyget och lössnö-indexet efter dig, med högst 3 steg åt gången.",
+    "SMHI-varningar sänker fortfarande betyget, oavsett justering.",
+  ] },
   { nr: "1.4", datum: "2026-12-15", andringar: [
     "Närmaste 6 timmarna: när snö eller regn börjar och slutar, i 15-minuterssteg, t.ex. \"Snön börjar ca kl. 22:15 (om 25 min)\".",
     "Lä-hittaren för båt, wakeboard, vattenskoter, segling och fiske: kompass med vindpil och var det finns lä.",
@@ -1471,12 +1646,13 @@ function ritaVersioner() {
   $("nytt-prick").hidden = sedd === AKTUELL;
 }
 
-const FLIKAR = { vader: "vy-vader", hamn: "vy-hamn", nytt: "vy-nytt" };
+const FLIKAR = { vader: "vy-vader", hamn: "vy-hamn", turer: "vy-turer", nytt: "vy-nytt" };
 function visaFlik(namn) {
   for (const [f, vy] of Object.entries(FLIKAR)) {
     $("flik-" + f).setAttribute("aria-selected", f === namn);
     $(vy).hidden = f !== namn;
   }
+  if (namn === "turer") ritaTurer();
   if (namn === "nytt") {
     lagra.set("vk-sedd-version", AKTUELL);
     $("nytt-prick").hidden = true;
@@ -1486,6 +1662,7 @@ function visaFlik(namn) {
 }
 for (const f of Object.keys(FLIKAR)) $("flik-" + f).onclick = () => visaFlik(f);
 $("fot-nytt").onclick = () => visaFlik("nytt");
+$("resultat").addEventListener("click", e => { if (e.target.closest("[data-logga-tur]")) oppnaTurForm(); });
 $("uppdaterad-visa").onclick = () => visaFlik("nytt");
 $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set("vk-sedd-version", AKTUELL); $("nytt-prick").hidden = true; };
 
