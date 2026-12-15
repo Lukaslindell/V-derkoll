@@ -61,7 +61,7 @@ h1 { font: 700 40px/1 var(--display); margin: 0; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--gran); outline-offset: 2px; }
 
-.vaxel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--kort); border: 1px solid var(--linje); border-radius: 999px; padding: 4px; margin-bottom: 22px; }
+.vaxel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--kort); border: 1px solid var(--linje); border-radius: 999px; padding: 4px; margin-bottom: 22px; }
 .vaxel button { border: 0; background: transparent; padding: 9px; border-radius: 999px; font-weight: 600; cursor: pointer; }
 .vaxel button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
 
@@ -193,7 +193,7 @@ button { font: inherit; color: inherit; }
 .kompass-val button { border: 1px solid var(--linje); background: var(--kort); color: var(--fg); border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 15px; }
 .kompass-val button[aria-pressed="true"] { background: var(--regn); color: #fff; border-color: var(--regn); }
 .kompass-val .mitt { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); text-align: center; line-height: 1.2; }
-.vaxel button { padding-inline: 4px; font-size: 15px; }
+.vaxel button { padding-inline: 2px; font-size: 14px; }
 .skala { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
 .skala button { border: 1px solid var(--linje); background: var(--kort); color: var(--fg); border-radius: 8px; height: 44px; font-weight: 600; cursor: pointer; padding: 0; }
 .skala button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
@@ -232,6 +232,34 @@ button { font: inherit; color: inherit; }
 .segel > div { flex: none; width: 64px; text-align: center; background: var(--bg); border-radius: 10px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .segel svg { width: 26px; height: 26px; }
 .segel .kn { font: 700 19px/1.1 var(--display); }
+.jamfor-val { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.jamfor-val select { font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid var(--linje); border-radius: 10px; background: var(--bg); color: var(--fg); width: 100%; }
+.jamfor-tab { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 15px; table-layout: fixed; }
+.jamfor-tab th { text-align: left; font-weight: 500; color: var(--dim); font-size: 13px; padding: 8px 6px 8px 0; width: 34%; vertical-align: top; }
+.jamfor-tab td { padding: 8px 4px; border-top: 1px solid var(--linje); font-variant-numeric: tabular-nums; vertical-align: top; }
+.jamfor-tab tr:first-child td, .jamfor-tab tr:first-child th { border-top: 0; }
+.jamfor-tab th { border-top: 1px solid var(--linje); }
+.jamfor-tab td.vinn { color: var(--gran); font-weight: 700; }
+#mk-karta { height: 420px; border-radius: 14px; overflow: hidden; position: relative; z-index: 0; border: 1px solid var(--linje); }
+.karta-verktyg { display: flex; gap: 8px; flex-wrap: wrap; }
+.karta-verktyg .knapp2[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.mk-hjalp { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--gul-bg); color: var(--gul-fg); border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+.mk-hjalp:empty { display: none; }
+.mk-hjalp button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mk-form { display: flex; flex-direction: column; gap: 12px; }
+.mk-form input, .mk-form select, .mk-form textarea, .backup textarea { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--linje); border-radius: 10px; background: var(--bg); color: var(--fg); width: 100%; margin-top: 6px; }
+.mk-form textarea { min-height: 90px; resize: vertical; }
+.mk-rad { display: flex; gap: 10px; align-items: flex-start; padding-block: 12px; border-top: 1px solid var(--linje); }
+.mk-rad:first-child { border-top: 0; }
+.mk-prick { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 4px; }
+.mk-rad .namn { flex: 1; min-width: 0; }
+.mk-rad .namn b { display: block; }
+.mk-rad .anteckning { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; margin-top: 2px; }
+.mk-knappar { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.popup-knappar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.popup-knappar button { border: 0; background: transparent; color: #1F5FD1; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; font-size: 14px; }
+.backup summary { cursor: pointer; font-weight: 600; }
+.backup textarea { min-height: 100px; font-size: 13px; }
 svg.ik { width: 18px; height: 18px; flex-shrink: 0; }
 svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 </style>
@@ -251,6 +279,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
 
   <div class="vaxel" role="tablist">
     <button id="flik-vader" role="tab" aria-selected="true">Väder</button>
+    <button id="flik-karta" role="tab" aria-selected="false">Karta</button>
     <button id="flik-hamn" role="tab" aria-selected="false">Båthamn</button>
     <button id="flik-turer" role="tab" aria-selected="false">Turer</button>
     <button id="flik-nytt" role="tab" aria-selected="false">Nytt<span class="prick" id="nytt-prick" hidden></span></button>
@@ -303,6 +332,34 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
     </div>
     <button class="huvudknapp" id="hamnsok">Visa hamnen</button>
     <div id="hamnresultat" class="stack"></div>
+  </section>
+
+  <!-- MINA PLATSER PÅ KARTAN -->
+  <section id="vy-karta" class="stack" hidden>
+    <div>
+      <h2 class="kond" style="font-size:32px;margin:0">Mina platser</h2>
+      <p class="dim" style="margin:6px 0 0">Markera bra skoterområden, båtplatser och fiskeställen och skriv vad som är bra att veta. Allt sparas i telefonen.</p>
+    </div>
+    <div class="karta-verktyg">
+      <button class="knapp2" data-mk-lage="punkt" aria-pressed="false">Lägg till punkt</button>
+      <button class="knapp2" data-mk-lage="omrade" aria-pressed="false">Rita område</button>
+      <button class="knapp2" data-mk-position>Min position</button>
+    </div>
+    <div class="mk-hjalp" id="mk-hjalp" role="status"></div>
+    <div id="mk-karta"></div>
+    <div id="mk-status"></div>
+    <div id="mk-form"></div>
+    <div id="mk-lista"></div>
+    <details class="kort backup">
+      <summary>Säkerhetskopiera dina data</summary>
+      <p style="margin:10px 0 0;font-size:15px">Allt i appen sparas bara i den här telefonen. Kopiera en säkerhetskopia och spara den, t.ex. i Anteckningar eller som ett mejl till dig själv, så kan du få tillbaka allt i en ny telefon.</p>
+      <p class="liten dim" style="margin:6px 0 0">Kopian innehåller dina platser och områden, turloggen, sparade platser och hamnar och lä-hittarens platser.</p>
+      <div class="karta-verktyg" style="margin-top:12px"><button class="knapp2 fylld" data-backup-kopiera>Kopiera säkerhetskopia</button></div>
+      <label class="etikett" for="backup-in" style="margin-top:16px">Återställ: klistra in en kopia här</label>
+      <textarea id="backup-in" placeholder="Klistra in texten från säkerhetskopian"></textarea>
+      <div class="karta-verktyg" style="margin-top:8px"><button class="knapp2" data-backup-aterstall>Återställ</button></div>
+      <div id="backup-status" class="liten" style="margin-top:8px"></div>
+    </details>
   </section>
 
   <!-- TURLOGG -->
@@ -1246,6 +1303,201 @@ async function dela() {
   $("dela-text").select();
 }
 
+// ---------- Mina platser på kartan ----------
+const MK_TYPER = { skoter: ["Skoterområde", "#2F7D5B", "Snöskoter"], bat: ["Båtplats", "#2F5D80", "Båttur"], fiske: ["Fiskeställe", "#8A5A9E", "Fiske"],
+  wake: ["Wakeboard", "#C9962A", "Wakeboard"], skidor: ["Skidåkning", "#4E8FA8", "Skidor"], annat: ["Annat", "#6B7A80", null] };
+const hamtaMk = () => lagra.get("vk-markeringar", []);
+const mk = { karta: null, lager: null, temp: null, lage: null, rita: [], form: null, minPos: null, lager2: {} };
+const mkMitt = m => m.punkt ? m.punkt : [medel(m.omrade.map(q => q[0])), medel(m.omrade.map(q => q[1]))];
+
+function mkHjalp() {
+  const el = $("mk-hjalp");
+  if (mk.lage === "punkt") el.innerHTML = `<span>Tryck på kartan där punkten ska ligga.</span><button data-mk-avbryt-lage>Avbryt</button>`;
+  else if (mk.lage === "omrade") el.innerHTML = `<span>Tryck ut hörnen i området (${mk.rita.length} ${mk.rita.length === 1 ? "punkt" : "punkter"}).</span>
+    ${mk.rita.length >= 3 ? `<button data-mk-klar>Klar</button>` : ""}${mk.rita.length ? `<button data-mk-angra>Ångra punkt</button>` : ""}<button data-mk-avbryt-lage>Avbryt</button>`;
+  else el.innerHTML = "";
+  document.querySelectorAll("[data-mk-lage]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mkLage === mk.lage));
+}
+
+function mkRitaTemp() {
+  if (!mk.karta) return;
+  if (mk.temp) { mk.karta.removeLayer(mk.temp); mk.temp = null; }
+  if (mk.lage === "omrade" && mk.rita.length) {
+    mk.temp = L.layerGroup([
+      mk.rita.length >= 3 ? L.polygon(mk.rita, { color: "#C9962A", weight: 2, dashArray: "6 4", fillOpacity: 0.15 }) : L.polyline(mk.rita, { color: "#C9962A", weight: 2, dashArray: "6 4" }),
+      ...mk.rita.map(q => L.circleMarker(q, { radius: 5, color: "#C9962A", fillColor: "#fff", fillOpacity: 1, weight: 2 })),
+    ]).addTo(mk.karta);
+  } else if (mk.form && mk.form.punkt && mk.form.id === null) {
+    mk.temp = L.circleMarker(mk.form.punkt, { radius: 9, color: "#fff", weight: 2, fillColor: MK_TYPER[mk.form.typ][1], fillOpacity: 1 }).addTo(mk.karta);
+  }
+}
+
+function mkPopup(m) {
+  const [typNamn] = MK_TYPER[m.typ] || MK_TYPER.annat;
+  return `<b>${esc(m.namn)}</b><br><span style="color:#6B7A80">${esc(typNamn)}</span>${m.anteckning ? `<div style="margin-top:6px;white-space:pre-wrap">${esc(m.anteckning)}</div>` : ""}
+    <div class="popup-knappar"><button data-mk-vader="${esc(m.id)}">Visa vädret här</button><button data-mk-andra="${esc(m.id)}">Ändra</button></div>`;
+}
+
+function mkRitaAlla() {
+  const lista = hamtaMk();
+  if (mk.karta) {
+    mk.lager.clearLayers(); mk.lager2 = {};
+    lista.forEach(m => {
+      const farg = (MK_TYPER[m.typ] || MK_TYPER.annat)[1];
+      const lager = m.punkt ? L.circleMarker(m.punkt, { radius: 9, color: "#fff", weight: 2, fillColor: farg, fillOpacity: 1 })
+        : L.polygon(m.omrade, { color: farg, weight: 2, fillColor: farg, fillOpacity: 0.25 });
+      lager.bindPopup(mkPopup(m)).addTo(mk.lager);
+      mk.lager2[m.id] = lager;
+    });
+    mkRitaTemp();
+  }
+  // Listan fungerar även utan internet
+  $("mk-lista").innerHTML = !lista.length ? `<p class="dim" style="margin:0">Inga platser än. Tryck på Lägg till punkt eller Rita område och sedan på kartan.</p>`
+    : `<div class="kort" style="padding-block:4px">${[...lista].sort((a, b) => a.namn.localeCompare(b.namn, "sv")).map(m => {
+      const [typNamn, farg] = MK_TYPER[m.typ] || MK_TYPER.annat;
+      return `<div class="mk-rad"><span class="mk-prick" style="background:${farg}"></span><div class="namn">
+        <b>${esc(m.namn)}</b><span class="liten dim">${esc(typNamn)}${m.omrade ? ", område" : ""}</span>
+        ${m.anteckning ? `<div class="anteckning">${esc(m.anteckning)}</div>` : ""}
+        <div class="mk-knappar"><button class="lnk" style="padding:0" data-mk-visa="${esc(m.id)}">Visa på kartan</button><button class="lnk" style="padding:0" data-mk-vader="${esc(m.id)}">Visa vädret här</button><button class="lnk" style="padding:0" data-mk-andra="${esc(m.id)}">Ändra</button></div>
+      </div></div>`;
+    }).join("")}</div>`;
+}
+
+function mkRitaForm() {
+  const f = mk.form;
+  if (!f) { $("mk-form").innerHTML = ""; return; }
+  $("mk-form").innerHTML = `<div class="kort mk-form">
+    <div class="kortrubrik">${f.id === null ? (f.omrade ? "Nytt område" : "Ny punkt") : "Ändra"}</div>
+    <label for="mk-typ">Typ<select id="mk-typ">${Object.entries(MK_TYPER).map(([k, [n]]) => `<option value="${k}" ${k === f.typ ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+    <label for="mk-namn">Namn<input id="mk-namn" value="${esc(f.namn)}" placeholder="t.ex. Myren bakom kraftledningen" autocomplete="off"></label>
+    <label for="mk-ant">Anteckning (valfritt)<textarea id="mk-ant" placeholder="t.ex. bäst efter nysnö i nordväst, se upp för bäcken i södra kanten">${esc(f.anteckning)}</textarea></label>
+    <div class="karta-verktyg">
+      <button class="knapp2 fylld" data-mk-spara>Spara</button>
+      <button class="knapp2" data-mk-avbryt>Avbryt</button>
+      ${f.id !== null ? `<button class="lnk" data-mk-ta-bort style="margin-left:auto">${f.bekrafta ? "Ja, ta bort för gott" : "Ta bort"}</button>` : ""}
+    </div>
+    <div class="liten" id="mk-fel" style="color:var(--fara)"></div>
+  </div>`;
+  mkRitaTemp();
+}
+
+async function mkOppna() {
+  mkRitaAlla(); mkHjalp(); mkRitaForm();
+  if (mk.karta) { setTimeout(() => mk.karta.invalidateSize(), 50); return; }
+  $("mk-status").innerHTML = laddarHtml("Laddar kartan");
+  try { await laddaKartbibliotek(); }
+  catch (e) { $("mk-status").innerHTML = `<div class="meddelande m-fel">Kartan behöver internet. Dina platser finns ändå kvar i listan nedanför.</div>`; return; }
+  $("mk-status").innerHTML = "";
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+  const topo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "© OpenStreetMap, SRTM, © OpenTopoMap" });
+  const val = lagra.get("vk-kartlager", "Karta");
+  mk.karta = L.map("mk-karta", { layers: [val === "Terräng" ? topo : osm] });
+  L.control.layers({ Karta: osm, "Terräng": topo }, null, { collapsed: false }).addTo(mk.karta);
+  mk.karta.on("baselayerchange", e => lagra.set("vk-kartlager", e.name));
+  mk.lager = L.featureGroup().addTo(mk.karta);
+  mk.karta.on("popupopen", e => { const el = e.popup.getElement(); if (el && !el.dataset.lyssnar) { el.dataset.lyssnar = "1"; el.addEventListener("click", mkKlick); } });
+  mk.karta.on("click", e => {
+    const q = [+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)];
+    if (mk.lage === "punkt") { mk.lage = null; mk.form = { id: null, typ: "skoter", namn: "", anteckning: "", punkt: q }; mkHjalp(); mkRitaForm(); $("mk-namn")?.focus(); }
+    else if (mk.lage === "omrade") { mk.rita.push(q); mkHjalp(); mkRitaTemp(); }
+  });
+  mkRitaAlla();
+  const lista = hamtaMk();
+  if (lista.length) mk.karta.fitBounds(mk.lager.getBounds().pad(0.2), { maxZoom: 13 });
+  else mk.karta.setView(nu?.p ? [nu.p.latitude, nu.p.longitude] : [63.17, 18.57], 11);
+}
+
+function mkSpara() {
+  const f = mk.form;
+  const namn = f.namn.trim();
+  if (!namn) { $("mk-fel").textContent = "Skriv ett namn."; return; }
+  const lista = hamtaMk();
+  const post = { id: f.id ?? String(Date.now()), typ: f.typ, namn, anteckning: f.anteckning.trim(), ...(f.punkt ? { punkt: f.punkt } : { omrade: f.omrade }), andrad: Date.now() };
+  const i = lista.findIndex(m => m.id === post.id);
+  if (i >= 0) lista[i] = { ...lista[i], ...post }; else lista.push(post);
+  if (!lagra.set("vk-markeringar", lista)) { $("mk-fel").textContent = "Det gick inte att spara i telefonen. Kontrollera att webbplatsdata inte är blockerad."; return; }
+  mk.form = null; mkRitaForm(); mkRitaAlla();
+  visaToast("Sparat");
+}
+
+function mkVaderHar(id) {
+  const m = hamtaMk().find(x => x.id === id);
+  if (!m) return;
+  const [lat, lon] = mkMitt(m);
+  valdPlats = { name: m.namn, latitude: lat, longitude: lon, admin1: "", admin2: "", country_code: "SE" };
+  $("plats").value = m.namn;
+  const akt = (MK_TYPER[m.typ] || MK_TYPER.annat)[2];
+  if (akt) { aktivitet = akt; lagra.set("vk-akt", akt); }
+  ritaVal(); sparPlatser.rita();
+  visaFlik("vader");
+  hamtaPrognos();
+}
+
+$("vy-karta").addEventListener("input", e => {
+  if (!mk.form) return;
+  if (e.target.id === "mk-namn") mk.form.namn = e.target.value;
+  if (e.target.id === "mk-ant") mk.form.anteckning = e.target.value;
+});
+$("vy-karta").addEventListener("change", e => { if (e.target.id === "mk-typ" && mk.form) { mk.form.typ = e.target.value; mkRitaTemp(); } });
+$("vy-karta").addEventListener("click", e => mkKlick(e));
+async function mkKlick(e) {
+  const t = e.target.closest("button");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.mkLage) { mk.lage = mk.lage === d.mkLage ? null : d.mkLage; mk.rita = []; mk.form = null; mkRitaForm(); mkHjalp(); mkRitaTemp(); mk.karta?.closePopup(); return; }
+  if ("mkAvbrytLage" in d) { mk.lage = null; mk.rita = []; mkHjalp(); mkRitaTemp(); return; }
+  if ("mkAngra" in d) { mk.rita.pop(); mkHjalp(); mkRitaTemp(); return; }
+  if ("mkKlar" in d) { const omr = mk.rita; mk.lage = null; mk.rita = []; mk.form = { id: null, typ: "skoter", namn: "", anteckning: "", omrade: omr }; mkHjalp(); mkRitaForm(); $("mk-namn")?.focus(); return; }
+  if ("mkSpara" in d) { mkSpara(); return; }
+  if ("mkAvbryt" in d) { mk.form = null; mkRitaForm(); return; }
+  if ("mkTaBort" in d) {
+    if (!mk.form.bekrafta) { mk.form.bekrafta = true; mkRitaForm(); return; }
+    lagra.set("vk-markeringar", hamtaMk().filter(m => m.id !== mk.form.id)); mk.form = null; mkRitaForm(); mkRitaAlla(); visaToast("Borttaget"); return;
+  }
+  if (d.mkAndra) { const m = hamtaMk().find(x => x.id === d.mkAndra); if (m) { mk.karta?.closePopup(); mk.lage = null; mkHjalp(); mk.form = { id: m.id, typ: m.typ, namn: m.namn, anteckning: m.anteckning || "", ...(m.punkt ? { punkt: m.punkt } : { omrade: m.omrade }) }; mkRitaForm(); $("mk-form").scrollIntoView({ behavior: "smooth", block: "nearest" }); } return; }
+  if (d.mkVader) { mkVaderHar(d.mkVader); return; }
+  if (d.mkVisa) { const l = mk.lager2[d.mkVisa]; if (l && mk.karta) { $("mk-karta").scrollIntoView({ behavior: "smooth", block: "center" }); l.getBounds ? mk.karta.fitBounds(l.getBounds().pad(0.3), { maxZoom: 14 }) : mk.karta.setView(l.getLatLng(), 14); l.openPopup(); } return; }
+  if ("mkPosition" in d) {
+    if (!navigator.geolocation) { visaToast("Telefonen kan inte dela sin position här."); return; }
+    t.disabled = true;
+    navigator.geolocation.getCurrentPosition(pos => {
+      t.disabled = false;
+      const q = [pos.coords.latitude, pos.coords.longitude];
+      if (mk.karta) {
+        if (mk.minPos) mk.karta.removeLayer(mk.minPos);
+        mk.minPos = L.circleMarker(q, { radius: 8, color: "#fff", weight: 3, fillColor: "#1F5FD1", fillOpacity: 1 }).bindPopup("Du är här").addTo(mk.karta);
+        mk.karta.setView(q, 14);
+      }
+    }, () => { t.disabled = false; visaToast("Positionen gick inte att hämta. Tillåt plats för Safari i Inställningar."); }, { enableHighAccuracy: true, timeout: 15000 });
+    return;
+  }
+  if ("backupKopiera" in d) {
+    const data = { app: "Väderkoll", version: AKTUELL, skapad: new Date().toISOString(),
+      markeringar: hamtaMk(), turer: hamtaTurer(), platser: lagra.get("vk-platser", []), hamnar: lagra.get("vk-hamnar", []), lae: lagra.get("vk-lae", []) };
+    const text = JSON.stringify(data);
+    try { await navigator.clipboard.writeText(text); $("backup-status").textContent = "Kopierat. Klistra in det i Anteckningar eller ett mejl till dig själv och spara."; }
+    catch (err) { $("backup-in").value = text; $("backup-in").select(); $("backup-status").textContent = "Kopiera texten i rutan ovanför och spara den."; }
+    return;
+  }
+  if ("backupAterstall" in d) {
+    let data;
+    try { data = JSON.parse($("backup-in").value.trim()); } catch (err) { data = null; }
+    if (!data || data.app !== "Väderkoll") { $("backup-status").textContent = "Det där ser inte ut som en säkerhetskopia från Väderkoll. Klistra in hela texten."; return; }
+    // Slå ihop: det som redan finns i telefonen behålls, det som saknas läggs till
+    const slaIhop = (nyckel, nya, id) => { const finns = lagra.get(nyckel, []); const har = new Set(finns.map(id)); lagra.set(nyckel, [...finns, ...(nya || []).filter(x => !har.has(id(x)))]); };
+    slaIhop("vk-markeringar", data.markeringar, x => x.id);
+    slaIhop("vk-turer", data.turer, x => x.id);
+    slaIhop("vk-platser", data.platser, x => x.namn.toLowerCase());
+    slaIhop("vk-hamnar", data.hamnar, x => x.namn.toLowerCase());
+    slaIhop("vk-lae", data.lae, x => x.namn.toLowerCase());
+    $("backup-in").value = "";
+    $("backup-status").textContent = `Återställt. ${(data.markeringar || []).length} platser, ${(data.turer || []).length} turer.`;
+    sparPlatser.rita(); sparHamnar.rita(); mkRitaAlla();
+    if (mk.karta && hamtaMk().length) mk.karta.fitBounds(mk.lager.getBounds().pad(0.2), { maxZoom: 13 });
+    return;
+  }
+}
+
 // ---------- Snökarta ----------
 // Lössnö-index i ett rutnät på 7 x 7 punkter runt platsen, ritat på en karta.
 let kartDag = null;
@@ -1345,6 +1597,66 @@ function ritaKarta() {
   });
   L.circleMarker(centrum, { radius: 7, color: "#fff", weight: 2, fillColor: "#1F3A44", fillOpacity: 1 }).bindPopup(esc(nu.p.name)).addTo(karta);
   karta.fitBounds([[centrum[0] - NAT.dLat - halvLat, centrum[1] - NAT.dLon - halvLon], [centrum[0] + NAT.dLat + halvLat, centrum[1] + NAT.dLon + halvLon]]);
+}
+
+// ---------- Jämför två dagar ----------
+let jamforUnderlag = null, jamforVal = null;
+function jamforStandard(tider, vecka) {
+  // Kommande helg om den ligger inom veckan, annars idag och imorgon
+  const lor = vecka.find(i => new Date(tider[i] + "T12:00").getDay() === 6);
+  const son = vecka.find(i => new Date(tider[i] + "T12:00").getDay() === 0 && (lor === undefined || i > lor));
+  if (lor !== undefined && son !== undefined) return { a: tider[lor], b: tider[son] };
+  return { a: tider[vecka[0]], b: tider[vecka[1] ?? vecka[0]] };
+}
+function jamforDag(iso) {
+  const U = jamforUnderlag, d = U.huvud.daily, i = d.time.indexOf(iso);
+  if (i < 0) return null;
+  const dd = dagDataFran(U.huvud, U.hav, i);
+  const betyg = Math.min(varnTak(U.varnTraffar, iso, iso).tak, justera(betygDag(aktivitet, dd).betyg, U.korrVarde));
+  const sol = solTider(U.p.latitude, U.p.longitude, iso);
+  let lossno = null;
+  if (VINTER.includes(aktivitet)) {
+    const ref = iso === U.huvud.daily.time[U.i0] ? U.nuTimme : U.huvud.hourly.time.indexOf(`${iso}T10:00`);
+    const L0 = lossnoIndex(U.huvud, ref);
+    if (L0) { lossno = justera(L0.index, korrektion(aktivitet, "lossno").varde); if (L0.skare) lossno = Math.min(lossno, 3); if (L0.forLite) lossno = Math.min(lossno, 2); }
+  }
+  const varnTxt = U.varnTraffar.filter(t => t.kod !== "MESSAGE" && varnTak([t], iso, iso).tak < 10).map(t => NIVA_NAMN[t.kod])[0] || "";
+  return { iso, betyg, tmax: dd.tmax, tmin: dd.tmin, kansla: d.apparent_temperature_min?.[i], vind: dd.vind, by: dd.by, regn: dd.regn, sno: dd.snofall,
+    ljus: sol.typ === "normal" ? sol.langd : sol.typ === "midnattssol" ? 1440 : 0, lossno, varnTxt, kod: dd.kod };
+}
+function jamforHtml() {
+  const U = jamforUnderlag;
+  if (!U || U.vecka.length < 2) return "";
+  const dagar = U.vecka.map(i => U.tider[i]);
+  if (!jamforVal || !dagar.includes(jamforVal.a) || !dagar.includes(jamforVal.b)) jamforVal = jamforStandard(U.tider, U.vecka);
+  const A = jamforDag(jamforVal.a), B = jamforDag(jamforVal.b);
+  if (!A || !B) return "";
+  const namn = iso => (iso === dagar[0] ? "Idag" : etikett(iso));
+  const vinter = VINTER.includes(aktivitet);
+  // [rubrik, värde A, värde B, text A, text B, "hog" om högst är bäst, "lag" om lägst, null om ingen vinnare]
+  const rader = [
+    [`Betyg för ${aktivitet.toLowerCase()}`, A.betyg, B.betyg, `${A.betyg}/10`, `${B.betyg}/10`, "hog"],
+    ...(vinter ? [["Lössnö", A.lossno, B.lossno, arTal(A.lossno) ? `${A.lossno}/10` : "–", arTal(B.lossno) ? `${B.lossno}/10` : "–", "hog"]] : []),
+    ["Temperatur", A.tmax, B.tmax, `${grad(A.tmin)} till ${grad(A.tmax)}`, `${grad(B.tmin)} till ${grad(B.tmax)}`, null],
+    ["Känns som", A.kansla, B.kansla, grad(A.kansla), grad(B.kansla), (new Date().getMonth() + 1 >= 10 || new Date().getMonth() + 1 <= 4) ? "hog" : null],
+    ["Vind", A.vind, B.vind, tal(A.vind, " m/s"), tal(B.vind, " m/s"), aktivitet === "Segling" ? null : "lag"],
+    ["Byar", A.by, B.by, tal(A.by, " m/s"), tal(B.by, " m/s"), "lag"],
+    vinter ? ["Nysnö", A.sno, B.sno, tal(A.sno, " cm", A.sno % 1 && A.sno < 10 ? 1 : 0), tal(B.sno, " cm", B.sno % 1 && B.sno < 10 ? 1 : 0), "hog"]
+      : ["Nederbörd", A.regn, B.regn, tal(A.regn, " mm", A.regn % 1 ? 1 : 0), tal(B.regn, " mm", B.regn % 1 ? 1 : 0), "lag"],
+    ["Dagsljus", A.ljus, B.ljus, `${Math.floor(A.ljus / 60)} h ${A.ljus % 60} min`, `${Math.floor(B.ljus / 60)} h ${B.ljus % 60} min`, "hog"],
+  ];
+  if (A.varnTxt || B.varnTxt) rader.push(["SMHI-varning", 0, 0, A.varnTxt || "Ingen", B.varnTxt || "Ingen", null]);
+  const vinnare = (a, b, s) => !s || !arTal(a) || !arTal(b) || Math.abs(a - b) < 0.05 ? [false, false] : s === "hog" ? [a > b, b > a] : [a < b, b < a];
+  const sam = A.betyg === B.betyg ? `Båda dagarna får ${A.betyg}/10 för ${aktivitet.toLowerCase()}.`
+    : `${namn(A.betyg > B.betyg ? A.iso : B.iso)} är bäst för ${aktivitet.toLowerCase()}: ${Math.max(A.betyg, B.betyg)}/10 mot ${Math.min(A.betyg, B.betyg)}/10.`;
+  const val = (id, v) => `<select id="${id}" aria-label="${id === "jf-a" ? "Första dagen" : "Andra dagen"}">${dagar.map(x => `<option value="${x}" ${x === v ? "selected" : ""}>${esc(namn(x))}</option>`).join("")}</select>`;
+  return `<div class="kort" id="jamfor-kort">
+    <div class="kortrubrik">${ikon("upp")} Jämför två dagar</div>
+    <p style="margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35">${esc(sam)}</p>
+    <div class="jamfor-val">${val("jf-a", jamforVal.a)}${val("jf-b", jamforVal.b)}</div>
+    <table class="jamfor-tab">${rader.map(([r, a, b, ta, tb, s]) => { const [va, vb] = vinnare(a, b, s); return `<tr><th scope="row">${esc(r)}</th><td class="${va ? "vinn" : ""}">${esc(ta)}</td><td class="${vb ? "vinn" : ""}">${esc(tb)}</td></tr>`; }).join("")}</table>
+    <div class="liten dim" style="margin-top:6px">Grönt är det bästa värdet för ${esc(aktivitet.toLowerCase())}.</div>
+  </div>`;
 }
 
 // ---------- Snöhistorik ----------
@@ -1856,6 +2168,10 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
     </div>`).join("")}</div>
   </div>`;
 
+  // Jämför två dagar
+  jamforUnderlag = { huvud, hav, tider, vecka, varnTraffar, korrVarde: korr.varde, p, i0, nuTimme };
+  h += jamforHtml();
+
   // Länkar för det som inte går att hämta direkt
   const lankar = [];
   if (vatten) lankar.push(lankKnapp(`https://www.marinetraffic.com/en/ais/home/centerx:${p.longitude.toFixed(3)}/centery:${p.latitude.toFixed(3)}/zoom:11`, "Fartyg i närheten"));
@@ -1972,6 +2288,13 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.0", datum: "2026-12-15", andringar: [
+    "Ny flik, Karta: lägg ut egna punkter och rita områden, t.ex. bra skoterområden, båtplatser och fiskeställen, med anteckningar.",
+    "Byt mellan vanlig karta och terrängkarta, och visa var du är just nu.",
+    "Tryck på Visa vädret här på en plats för att få prognosen och rätt aktivitet direkt.",
+    "Säkerhetskopiera alla dina data och återställ dem i en ny telefon.",
+    "Jämför två dagar sida vid sida, med det bästa värdet markerat för din aktivitet.",
+  ] },
   { nr: "1.9", datum: "2026-12-15", andringar: [
     "Rättat: segling, båttur, wakeboard och vattenskoter kunde få högt betyg i minusgrader. Nu sänks betyget när det är för kallt.",
     "Rättat: segelvädret försvann på kvällen. Efter kl. 21 visas morgondagen.",
@@ -2048,13 +2371,14 @@ function ritaVersioner() {
   $("nytt-prick").hidden = sedd === AKTUELL;
 }
 
-const FLIKAR = { vader: "vy-vader", hamn: "vy-hamn", turer: "vy-turer", nytt: "vy-nytt" };
+const FLIKAR = { vader: "vy-vader", karta: "vy-karta", hamn: "vy-hamn", turer: "vy-turer", nytt: "vy-nytt" };
 function visaFlik(namn) {
   for (const [f, vy] of Object.entries(FLIKAR)) {
     $("flik-" + f).setAttribute("aria-selected", f === namn);
     $(vy).hidden = f !== namn;
   }
   if (namn === "turer") ritaTurer();
+  if (namn === "karta") mkOppna();
   if (namn === "nytt") {
     lagra.set("vk-sedd-version", AKTUELL);
     $("nytt-prick").hidden = true;
@@ -2067,6 +2391,12 @@ $("fot-nytt").onclick = () => visaFlik("nytt");
 $("resultat").addEventListener("click", e => { if (e.target.closest("[data-logga-tur]")) oppnaTurForm(); });
 $("resultat").addEventListener("click", e => { if (e.target.closest("[data-sno-karta]")) visaKarta(); });
 $("resultat").addEventListener("click", e => { if (e.target.closest("[data-dela]")) dela(); });
+$("resultat").addEventListener("change", e => {
+  if (e.target.id !== "jf-a" && e.target.id !== "jf-b") return;
+  jamforVal = { a: $("jf-a").value, b: $("jf-b").value };
+  const el = $("jamfor-kort");
+  if (el) { el.outerHTML = jamforHtml(); $(e.target.id)?.focus(); }
+});
 $("uppdaterad-visa").onclick = () => visaFlik("nytt");
 $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set("vk-sedd-version", AKTUELL); $("nytt-prick").hidden = true; };
 

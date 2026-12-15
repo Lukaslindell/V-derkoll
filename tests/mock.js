@@ -1,0 +1,62 @@
+// Bygger fejkdata som liknar vädertjänsternas svar
+function datum(d) { return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" }); }
+function dagar(past, antal) { const ut = []; const b = new Date(); b.setDate(b.getDate() - past); for (let i = 0; i < antal; i++) { const d = new Date(b); d.setDate(d.getDate() + i); ut.push(datum(d)); } return ut; }
+function timmar(ds) { const t = []; ds.forEach(d => { for (let h = 0; h < 24; h++) t.push(`${d}T${String(h).padStart(2, "0")}:00`); }); return t; }
+exports.huvud = () => {
+  const ds = dagar(7, 16), n = ds.length, f = (a, s = 3) => Array.from({ length: n }, (_, i) => a + (i % s));
+  const ht = timmar(ds);
+  return {
+    elevation: globalThis.MOCK_HOJD ?? 20,
+    current: { temperature_2m: -6, apparent_temperature: -11, wind_speed_10m: 4, wind_gusts_10m: 9, weather_code: 3 },
+    hourly: (() => {
+      const nu = Date.now(), alder = t => (nu - new Date(t).getTime()) / 3600e3;
+      const tt = globalThis.MOCK_TO ? ht.map(t => (alder(t) > 40 && alder(t) < 50 ? 2 : -9)) : ht.map(t => -9 + 3 * Math.sin((+t.slice(11, 13) - 9) / 24 * 2 * Math.PI));
+      return { time: ht, snow_depth: ht.map((t, k) => 0.30 + 0.12 * Math.min(1, k / (ht.length * 0.5))), cloud_cover: ht.map(() => 30), cape: ht.map(() => 0), temperature_2m: tt,
+        apparent_temperature: tt.map(x => x - 5), weather_code: ht.map(t => (alder(t) > 12 && alder(t) < 36 ? 73 : 2)),
+        wind_direction_10m: ht.map(t => (+t.slice(11, 13) < 22 ? 225 : 10)),
+        wind_speed_10m: ht.map(t => { const h = +t.slice(11, 13); return h < 12 ? 3 : h < 16 ? 9 : 5; }), wind_gusts_10m: ht.map(t => { const h = +t.slice(11, 13); return h < 12 ? 6 : h < 16 ? 15 : 9; }),
+        snowfall: ht.map(t => (!globalThis.MOCK_TO && alder(t) > 12 && alder(t) < 36 ? 0.8 : 0)), precipitation: ht.map(t => (!globalThis.MOCK_TO && alder(t) > 12 && alder(t) < 36 ? 0.6 : 0)) };
+    })(),
+    daily: { time: ds, temperature_2m_max: f(-4), temperature_2m_min: f(-12), apparent_temperature_max: f(-8), apparent_temperature_min: f(-17),
+      precipitation_sum: f(0.5), wind_speed_10m_max: f(4), wind_gusts_10m_max: f(9), wind_direction_10m_dominant: f(200), weather_code: f(71),
+      snowfall_sum: f(2), precipitation_probability_max: f(30), uv_index_max: f(0.2) },
+  };
+};
+exports.modeller = (url) => {
+  const ids = new URL(url).searchParams.get("models").split(",");
+  const ds = dagar(0, 9); const daily = { time: ds };
+  ids.forEach((id, k) => { daily[`temperature_2m_max_${id}`] = ds.map(() => -4 + k * 0.4); daily[`temperature_2m_min_${id}`] = ds.map(() => -12); daily[`wind_speed_10m_max_${id}`] = ds.map(() => 4); daily[`precipitation_sum_${id}`] = ds.map(() => 0.4); });
+  return { daily };
+};
+exports.hav = () => { const ds = dagar(0, 9), ht = timmar(ds); return { daily: { time: ds, wave_height_max: ds.map(() => 0.5) }, hourly: { time: ht, wave_height: ht.map(() => 0.4), sea_surface_temperature: ht.map(() => 3.1), sea_level_height_msl: ht.map(() => -0.08) } }; };
+exports.geo = () => ({ results: [{ name: "Köpmanholmen", latitude: 63.1667, longitude: 18.5667, admin1: "Västernorrland", admin2: "Örnsköldsvik", country: "Sverige", country_code: "SE" }] });
+exports.varningar = () => {
+  const start = new Date(Date.now() - 3600e3).toISOString(), slut = new Date(Date.now() + 20 * 3600e3).toISOString();
+  return [
+    { id: 1, event: { sv: "Vind", en: "Wind", code: "WIND" }, warningAreas: [{ warningLevel: { code: "ORANGE", sv: "Orange", en: "Orange" }, eventDescription: { sv: "Mycket kraftiga vindbyar", en: "Very strong gusts" }, areaName: { sv: "Höga kusten" }, approximateStart: start, approximateEnd: slut,
+      area: { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [[[18.0, 62.8], [19.2, 62.8], [19.2, 63.5], [18.0, 63.5], [18.0, 62.8]]] } }] } }] },
+    { id: 2, event: { sv: "Snö", code: "SNOW" }, warningAreas: [{ warningLevel: { code: "YELLOW" }, eventDescription: { sv: "Snöfall" }, areaName: { sv: "Skåne" }, approximateStart: start, approximateEnd: slut,
+      area: { type: "Feature", geometry: { type: "Polygon", coordinates: [[[12.5, 55.3], [14.5, 55.3], [14.5, 56.5], [12.5, 56.5], [12.5, 55.3]]] } } }] },
+    { id: 3, event: { sv: "Gammal" }, warningAreas: [{ warningLevel: { code: "RED" }, eventDescription: { sv: "Ska inte synas" }, approximateEnd: new Date(Date.now() - 3600e3).toISOString(),
+      area: { type: "Feature", geometry: { type: "Polygon", coordinates: [[[18.0, 62.8], [19.2, 62.8], [19.2, 63.5], [18.0, 63.5], [18.0, 62.8]]] } } }] },
+  ];
+};
+exports.kp = () => { const r = [["time_tag", "kp", "observed", "noaa_scale"]]; for (let h = -6; h < 30; h += 3) { const d = new Date(Date.now() + h * 3600e3); r.push([d.toISOString().slice(0, 19).replace("T", " "), "3.67", "predicted", null]); } return r; };
+
+exports.kvart = () => {
+  const b = new Date(); b.setMinutes(Math.floor(b.getMinutes() / 15) * 15 - 15, 0, 0);
+  const time = [], precipitation = [], snowfall = [], temperature_2m = [];
+  for (let k = 0; k < 27; k++) {
+    const d = new Date(b.getTime() + k * 15 * 60e3);
+    const p = n => String(n).padStart(2, "0");
+    time.push(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`);
+    const pa = k >= 3 && k <= 9 ? 0.3 : 0;
+    precipitation.push(pa); snowfall.push(pa ? 0.2 : 0); temperature_2m.push(-3);
+  }
+  return { time, precipitation, snowfall, temperature_2m };
+};
+
+exports.is = () => {
+  const ds = dagar(60, 61);
+  return { daily: { time: ds, temperature_2m_mean: ds.map((_, i) => (i < 20 ? 1 : -8)), temperature_2m_max: ds.map((_, i) => (i === 57 ? 1.5 : i < 20 ? 3 : -4)), rain_sum: ds.map(() => 0) } };
+};
