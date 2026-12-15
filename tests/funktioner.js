@@ -8,6 +8,11 @@ const { chromium } = require("playwright"); const { rutter, rapport, BAS } = req
   await p.addInitScript(() => { try { localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); localStorage.setItem("vk-sedd-version", JSON.stringify("x")); } catch (e) {} });
   await p.goto(BAS); await p.waitForSelector("#stampel:not(:has(.snurr))", { timeout: 30000 });
   krav(await p.locator(".kort:has(.faktorer)").count() === 1, "lössnö-indexet saknas");
+  // Vädret där jag står
+  await ctx.grantPermissions(["geolocation"]); await ctx.setGeolocation({ latitude: 63.2512, longitude: 18.7123 });
+  await p.click("#har-jag-star"); await p.waitForFunction(() => document.getElementById("plats").value === "Där jag står" && document.querySelector("#stampel:not(:has(.snurr))"), null, { timeout: 15000 }).catch(() => problem.push("vädret där jag står hämtades inte"));
+  krav((await p.locator("#resultat").innerText()).includes("63,251° N"), "positionen visas inte i prognosen");
+  await p.fill("#plats", "Köpmanholmen"); await p.click("#hamta"); await p.waitForSelector("#stampel:not(:has(.snurr))");
   krav(await p.locator("#jamfor-kort").count() === 1, "jämför två dagar saknas");
   await p.click("[data-sno-karta]"); await p.waitForSelector("#sno-karta.leaflet-container", { timeout: 15000 }).catch(() => problem.push("snökartan laddades inte"));
   await p.click("[data-dela]"); const delat = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");

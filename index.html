@@ -330,6 +330,7 @@ svg.ik-stor { width: 26px; height: 26px; display: block; margin: 6px auto; }
         <button class="ikonknapp" id="stjarna" aria-label="Spara plats"></button>
       </div>
       <div class="traffar" id="traffar" hidden></div>
+      <button class="knapp2" id="har-jag-star" style="margin-top:10px;display:inline-flex;align-items:center;gap:8px"><svg class="ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>Vädret där jag står</button>
       <div class="chips" id="sparade" style="margin-top:8px"></div>
     </div>
 
@@ -2510,6 +2511,25 @@ $("resultat").addEventListener("click", e => {
 });
 $("plats").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); hamtaPrognos(); } });
 $("plats").addEventListener("input", () => { valdPlats = null; $("traffar").hidden = true; sparPlatser.rita(); });
+
+// Vädret där du står: telefonens position, avrundad till ca 100 m
+$("har-jag-star").onclick = () => {
+  const knapp = $("har-jag-star");
+  if (!navigator.geolocation) { visaToast("Telefonen kan inte dela sin position här."); return; }
+  knapp.disabled = true;
+  const text = knapp.lastChild.textContent;
+  knapp.lastChild.textContent = "Hämtar din position…";
+  navigator.geolocation.getCurrentPosition(pos => {
+    knapp.disabled = false; knapp.lastChild.textContent = text;
+    const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3);
+    valdPlats = { name: "Där jag står", latitude: lat, longitude: lon, admin1: "", admin2: `${String(lat).replace(".", ",")}° N, ${String(lon).replace(".", ",")}° O`, country_code: "SE" };
+    $("plats").value = "Där jag står"; $("traffar").hidden = true; sparPlatser.rita();
+    hamtaPrognos({ tvinga: true });
+  }, err => {
+    knapp.disabled = false; knapp.lastChild.textContent = text;
+    visaToast(err.code === 1 ? "Appen fick inte använda din position. Tillåt plats för Safari i Inställningar > Integritet > Platstjänster." : "Positionen gick inte att hämta. Prova igen ute där telefonen ser himlen.");
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+};
 $("stjarna").onclick = async () => {
   let p = valdPlats;
   const namn = $("plats").value.trim();
@@ -2530,6 +2550,9 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.3", datum: "2026-12-15", andringar: [
+    "Ny knapp, Vädret där jag står: hämtar prognosen för exakt där du är just nu, t.ex. ute på fjället eller sjön.",
+  ] },
   { nr: "2.2", datum: "2026-12-15", andringar: [
     "Nytt val, Bara vädret: visar vädret utan betyg, tips och packlista för en viss aktivitet.",
     "För snöskoter och skidor är norrsken, åska och UV och tabellen med vädermodellerna borta, så att bara det som spelar roll för turen syns.",
