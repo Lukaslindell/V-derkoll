@@ -86,6 +86,7 @@ exports.yrDirekt = () => {
 exports.vma = () => ({ alerts: [
   { status: "Actual", msgType: "Alert", sent: new Date(nuMs()).toISOString(), info: [{ headline: "Testlarm Örnsköldsvik", description: "Gå inomhus och stäng fönster.", area: [{ areaDesc: "Örnsköldsviks kommun (Västernorrlands län)" }] }] },
   { status: "Actual", msgType: "Alert", info: [{ headline: "Ska inte synas", area: [{ areaDesc: "Malmö kommun (Skåne län)" }] }] },
+  { status: "Actual", msgType: "Alert", info: [{ headline: "Sundsvall ska inte synas", area: [{ areaDesc: "Sundsvalls kommun (Västernorrlands län)", geocode: [{ valueName: "Kommun", value: "2281" }] }] }] },
 ] });
 
 // Sparade prognoser för de senaste dagarna: SMHI har prickat rätt, NOAA har missat med 3 grader

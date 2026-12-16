@@ -12,7 +12,7 @@ const { chromium } = require("playwright"); const { rutter, rapport, BAS } = req
   if (vinter) krav((await p.locator("#resultat").innerText()).includes("Testbyn"), "uppmätt snödjup från SMHI:s station visas inte");
   // Alla källor i jämförelsen, inklusive SMHI:s egen prognos
   krav(await p.evaluate(() => (nu?.modeller?.lista || []).map(m => m[1]).join("|")).then(t => t.includes("SMHI (Sverige)") && t.includes("MET Nordic") && t.includes("YR direkt")), "SMHI, YR direkt eller MET Nordic saknas bland källorna");
-  { const txt = await p.locator("#resultat").innerText(); krav(txt.includes("Testlarm Örnsköldsvik"), "VMA för kommunen visas inte"); krav(!txt.includes("Ska inte synas"), "VMA för en annan plats visas"); }
+  { const txt = await p.locator("#resultat").innerText(); krav(txt.includes("Testlarm Örnsköldsvik"), "VMA för kommunen visas inte"); krav(!txt.includes("Ska inte synas"), "VMA för en annan plats visas"); krav(!txt.includes("Sundsvall ska inte synas"), "VMA för en annan kommun i samma län visas"); }
   // Träffsäkerhet: med sparad historik ska SMHI vara bäst och en vägd prognos visas
   {
     const p2 = await ctx.newPage();

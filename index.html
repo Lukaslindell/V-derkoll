@@ -833,7 +833,10 @@ async function hamtaSnodjupObs(lat, lon) {
         if (!v) continue;
         const tid = +v.date;
         if (!tid || Date.now() - tid > 2 * 864e5) continue; // för gammalt värde räknas inte
-        return { namn: s.namn, km: Math.round(s.km), cm: Math.round(parseFloat(v.value) * 100), tid };
+        // SMHI skriver koder som negativa värden: -0.01 = mindre än 0,5 cm snö, -0.02 = fläckvis snö
+        const m = parseFloat(v.value), kod = Math.abs(m + 0.01) < 1e-6 ? "spar" : Math.abs(m + 0.02) < 1e-6 ? "flackvis" : null;
+        if (m < 0 && !kod) continue;
+        return { namn: s.namn, km: Math.round(s.km), cm: kod ? 0 : Math.round(m * 100), kod, tid };
       } catch (e) { /* prova nästa station */ }
     }
   } catch (e) { /* ingen stationslista */ }
@@ -1248,16 +1251,25 @@ function hamtaVma() {
 }
 function vmaForPlats(p, lista) {
   const kommun = String(p.admin2 || "").toLowerCase().replace(/ kommun$/, "").trim(), lan = lanStam(p.admin1);
+  // "Örnsköldsvik" och "Örnsköldsviks Kommun" ska båda träffa "Örnsköldsviks kommun (Västernorrlands län)"
+  const stam = kommun.replace(/s$/, "").replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
+  const kommunRe = stam ? new RegExp("(^|[^a-zåäöé])" + stam + "s? kommun") : null;
   const ut = [];
-  for (const a of lista || []) {
+  for (const a of Array.isArray(lista) ? lista : []) {
+    if (!a || typeof a !== "object") continue;
     if (a.status && a.status !== "Actual") continue;
     if (a.msgType === "Cancel") continue;
-    for (const info of a.info || []) {
-      const traff = (info.area || []).some(ar => {
-        const txt = String(ar.areaDesc || "").toLowerCase();
-        return (kommun && txt.includes(kommun)) || (lan && txt.includes(lan));
+    for (const info of Array.isArray(a.info) ? a.info : []) {
+      if (!info) continue;
+      // Gäller meddelandet en kommun, t.ex. "Sundsvalls kommun (Västernorrlands län)", visas det bara där.
+      // Bara meddelanden för ett helt län, t.ex. "Västernorrlands län", visas i alla länets kommuner.
+      const traff = (Array.isArray(info.area) ? info.area : []).some(ar => {
+        const txt = String(ar?.areaDesc || "").toLowerCase();
+        const kommunOmr = / kommun\b/.test(txt) || (Array.isArray(ar?.geocode) ? ar.geocode : []).some(g => /kommun/i.test(g?.valueName || ""));
+        if (kommunOmr) return !!kommunRe && kommunRe.test(txt);
+        return !!lan && txt.includes(lan);
       });
-      if (traff) { ut.push({ rubrik: info.headline || info.event || "Viktigt meddelande till allmänheten", text: info.description || "", sent: a.sent }); break; }
+      if (traff) { ut.push({ rubrik: info.headline || "Viktigt meddelande till allmänheten", text: String(info.description || "").replace(/\s*\r?\n\s*/g, " "), sent: a.sent }); break; }
     }
   }
   return ut;
@@ -2556,7 +2568,7 @@ function lossnoHtml(L0, arIdag, forsta, obs) {
       <dt>Kyla</dt><dd>${esc(kylaText)}</dd>
       <dt>Vind</dt><dd>${esc(vindText)}</dd>
       <dt>Snödjup</dt><dd>${esc(djupText)}</dd>
-      ${obs ? `<dt>Uppmätt</dt><dd>${esc(`${obs.cm} cm vid SMHI:s station ${obs.namn}, ${obs.km} km bort (mätt ${new Date(obs.tid).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} kl 06).`)}${arTal(L.djup) && Math.abs(obs.cm - L.djup * 100) >= 15 ? ` <span style="color:var(--boj)">Modellen och mätningen skiljer ${Math.round(Math.abs(obs.cm - L.djup * 100))} cm, lita mer på mätningen.</span>` : ""}</dd>` : ""}
+      ${obs ? `<dt>Uppmätt</dt><dd>${esc(`${obs.kod === "flackvis" ? "Fläckvis snö" : obs.kod === "spar" ? "Under 1 cm" : `${obs.cm} cm`} vid SMHI:s station ${obs.namn}, ${obs.km} km bort (mätt ${new Date(obs.tid).toLocaleDateString("sv-SE", { day: "numeric", month: "short", timeZone: "Europe/Stockholm" })} kl ${new Date(obs.tid).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" })}).`)}${arTal(L.djup) && Math.abs(obs.cm - L.djup * 100) >= 15 ? ` <span style="color:var(--boj)">Modellen och mätningen skiljer ${Math.round(Math.abs(obs.cm - L.djup * 100))} cm, lita mer på mätningen.</span>` : ""}</dd>` : ""}
     </dl>
     ${L.kommande >= 2 ? `<p style="margin:12px 0 0;font-size:15px"><b>${tal(L.kommande, " cm", L.kommande < 10 && L.kommande % 1 ? 1 : 0)} nysnö väntas närmaste dygnet</b>, så det kan bli bättre.</p>` : ""}
     ${lk.varde ? `<div class="larde">Justerat ${tecken(lk.varde)} efter hur du har betygsatt lössnön på ${lk.antal} turer.</div>` : ""}
@@ -3002,6 +3014,10 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.5.1", datum: "2026-12-16", andringar: [
+    "Rättat: SMHI:s koder för snödjup visades som \"-2 cm\" och \"-1 cm\". Nu står det \"Fläckvis snö\" och \"Under 1 cm\", och mättiden visas i svensk tid.",
+    "Rättat: ett VMA för en annan kommun i samma län, t.ex. Sundsvall, visades överst för Köpmanholmen. Nu visas ett VMA bara i kommunen det gäller, eller i hela länet om det gäller hela länet.",
+  ] },
   { nr: "2.5", datum: "2026-12-16", andringar: [
     "Fler källor: appen jämför nu upp till 13 prognoser i stället för 6. Nya är SMHI:s egen prognos direkt från SMHI, MET Nordic (YR:s 1 km-modell för Norden), Météo-France, Kanada, Japan och ECMWF:s AI-modell.",
     "Uppmätt snödjup: för snöskoter och skidor visas snödjupet från SMHI:s närmaste mätstation (inom 4 mil) bredvid modellens snödjup. Skiljer de mycket säger appen till, och då är mätningen att lita på.",
