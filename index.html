@@ -975,7 +975,7 @@ function snoBedomning(d, i0) {
 
 function betygDag(akt, dag) {
   const { tmax, tmin, vind, by, regn, kod, sno, vag } = dag;
-  let p = 10; const tips = [];
+  let p = 10, tak = 10; const tips = [];
   if (arTal(regn)) { if (regn > 8) p -= 4; else if (regn > 2) p -= 2; else if (regn > 0.4) p -= 1; }
   if (kod >= 95) { p -= 6; tips.push("Risk för åska. Håll dig nära land och skydd."); }
   if (arTal(by) && by >= 18) { p -= 3; tips.push(`Kraftiga byar, upp till ${Math.round(by)} m/s.`); }
@@ -994,9 +994,18 @@ function betygDag(akt, dag) {
       if (akt === "Fiske" && v <= 5) tips.push("Lugnt väder, bra för fiske.");
       break;
     case "Snöskoter":
-      // Saknas snödjupet för platsen sägs det rakt ut, i stället för att appen påstår att det är för lite snö
+      // Snödjupet avgör var det går att köra, och sätter ett tak för betyget hur fint vädret än är:
+      // under 10 cm: ingen skoterdag (skadar mark och skoter), 10–25 cm: bara packade leder,
+      // 25–40 cm: leder och myrar, 40–60 cm: skogen går men akta block och diken, 60 cm och mer: skog och djupsnö.
+      // Saknas snödjupet för platsen sägs det rakt ut, i stället för att appen gissar.
       if (!arTal(sno)) tips.push("Snödjupet finns inte för platsen. Kolla själv att det finns snö nog.");
-      else if (sno < 0.15) { p -= 6; tips.push("För lite snö för skotern på de flesta ställen."); } else if (sno < 0.3) { p -= 2; tips.push("Tunt snötäcke, se upp för stenar och stubbar."); }
+      else {
+        const cm = Math.round(sno * 100);
+        if (cm < 10) { tak = 1; tips.push(`Bara ${cm} cm snö. För lite för skoter, det skadar både mark och skoter.`); }
+        else if (cm < 25) { tak = 3; tips.push(`${cm} cm snö räcker bara till packade leder, inte till skogen.`); }
+        else if (cm < 40) { tak = 6; tips.push(`${cm} cm snö: leder och myrar går bra, men i skogen sticker stenar och stubbar upp.`); }
+        else if (cm < 60) { tak = 8; tips.push(`${cm} cm snö: skogen går att köra, men akta block, stubbar och diken.`); }
+      }
       if (arTal(tmax) && tmax > 1) { p -= 2; tips.push("Plusgrader, risk för blöt snö och svag is."); }
       if (arTal(tmin) && tmin < -20) { p -= 2; tips.push("Riktigt kallt, skydda ansiktet mot köldskador."); }
       if (v > 10) { p -= 2; tips.push("Blåsigt på kalfjället, sämre sikt i snödrev."); }
@@ -1004,11 +1013,11 @@ function betygDag(akt, dag) {
         // Lössnön avgör en dag i terrängen. För lite snö är redan avdraget ovan, så då dras inget mer.
         const L = lossnoJusterat(dag.lossno, "Snöskoter");
         if (L && !L.forLite) {
-          if (L.skare) { p -= 3; tips.unshift(`Risk för skare, lössnö ${L.index}/10. Bättre för leder än för terrängen.`); }
-          else if (L.index <= 2) { p -= 4; tips.unshift(`Dålig lössnö (${L.index}/10). Bättre för leder än för terrängen.`); }
-          else if (L.index <= 3) { p -= 3; tips.unshift(`Dålig lössnö (${L.index}/10). Bättre för leder än för terrängen.`); }
-          else if (L.index <= 5) { p -= 1; tips.unshift(`Lössnön är bara okej (${L.index}/10).`); }
-          else if (L.index >= 8) { p += 1; tips.unshift(`Riktigt bra puder (${L.index}/10).`); }
+          if (L.skare) { p -= 3; tips.unshift(`Snöindex ${L.index}/10: risk för skare. Bättre för leder än för terrängen.`); }
+          else if (L.index <= 2) { p -= 4; tips.unshift(`Snöindex ${L.index}/10: dålig lössnö. Bättre för leder än för terrängen.`); }
+          else if (L.index <= 3) { p -= 3; tips.unshift(`Snöindex ${L.index}/10: dålig lössnö. Bättre för leder än för terrängen.`); }
+          else if (L.index <= 5) { p -= 1; tips.unshift(`Snöindex ${L.index}/10: snön är bara okej.`); }
+          else if (L.index >= 8) { p += 1; tips.unshift(`Snöindex ${L.index}/10: riktigt bra puder.`); }
         }
       }
       break;
@@ -1029,7 +1038,7 @@ function betygDag(akt, dag) {
     else if (tmax < kall) p -= 2;
   }
   if (VATTEN.includes(akt) && arTal(tmax) && tmax < 8) tips.push("Kallt vatten, ha flytväst och varma kläder.");
-  return { betyg: Math.max(1, Math.min(10, Math.round(p))), tips };
+  return { betyg: Math.max(1, Math.min(tak, 10, Math.round(p))), tips };
 }
 const PACKA = {
   "Snöskoter": ["Hjälm", "Lavinsond och spade", "Varm overall", "Ispik"],
@@ -1651,9 +1660,9 @@ function ritaTurer() {
       <label for="tur-akt">Aktivitet<select id="tur-akt">${AKTIVITETER.filter(a => a !== BARA).map(a => `<option ${a === turForm.akt ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
       <label for="tur-plats">Plats<input id="tur-plats" value="${esc(turForm.plats)}" autocomplete="off" maxlength="80"></label>
       <div><span class="etikett">Hur bra var turen? 1 = usel, 10 = perfekt</span>${skalaHtml("betygDin", turForm.betygDin)}</div>
-      ${vinter ? `<div><span class="etikett">Hur bra var lössnön?</span>${skalaHtml("lossnoDin", turForm.lossnoDin)}</div>` : ""}
+      ${vinter ? `<div><span class="etikett">Hur bra var snön?</span>${skalaHtml("lossnoDin", turForm.lossnoDin)}</div>` : ""}
       <label for="tur-ant">Anteckning (valfritt)<input id="tur-ant" value="${esc(turForm.anteckning)}" placeholder="t.ex. vindpackat på myren, puder i skogen" autocomplete="off" maxlength="300"></label>
-      <div class="liten ${pr ? "" : "dim"}">${pr ? `Appen gav ${pr.betygApp}/10${arTal(pr.lossnoApp) ? ` och lössnö-index ${pr.lossnoApp}/10` : ""} för den dagen, före justering. Det sparas med turen.`
+      <div class="liten ${pr ? "" : "dim"}">${pr ? `Appen gav ${pr.betygApp}/10${arTal(pr.lossnoApp) ? ` och snöindex ${pr.lossnoApp}/10` : ""} för den dagen, före justering. Det sparas med turen.`
         : "Appen har ingen prognos sparad för den dagen och platsen. Turen sparas, men används inte för att lära appen. Hämta prognosen för platsen först, eller logga senast 7 dagar efter turen."}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="knapp2 fylld" data-tur-spara>Spara turen</button>
@@ -1673,14 +1682,14 @@ function ritaTurer() {
       const rad = (namn, kk) => kk.antal < MIN_TURER ? `${namn}: ${kk.antal} av ${MIN_TURER} turer med prognos, behöver ${MIN_TURER - kk.antal} till innan appen börjar justera.`
         : kk.varde === 0 ? `${namn}: appen träffar bra, ingen justering behövs (${kk.antal} turer).`
         : `${namn}: appen har i snitt gett ${tal(Math.abs(kk.snitt), "", 1)} för ${kk.snitt > 0 ? "lågt" : "högt"}. Justeras med ${tecken(kk.varde)} (${kk.antal} turer).`;
-      return `<div style="margin-top:10px"><b>${esc(a)}</b><div class="liten">${esc(rad("Betyget", k))}</div>${l ? `<div class="liten">${esc(rad("Lössnö-indexet", l))}</div>` : ""}</div>`;
+      return `<div style="margin-top:10px"><b>${esc(a)}</b><div class="liten">${esc(rad("Betyget", k))}</div>${l ? `<div class="liten">${esc(rad("Snöindexet", l))}</div>` : ""}</div>`;
     }).join("")}</div>`;
   // Listan
   $("tur-lista").innerHTML = !turer.length ? `<p class="dim" style="margin:0">Inga turer loggade än. Logga nästa tur när du kommer hem.</p>`
     : `<div class="kort" style="padding-block:4px">${[...turer].sort((a, b) => b.datum.localeCompare(a.datum)).map(t => `<div class="tur">
       <div class="tur-topp"><b>${esc(t.akt)}, ${esc(t.plats)}</b><span class="liten dim">${esc(versionDatum(t.datum))}</span></div>
       <div class="jamfor"><span>Du: <b>${t.betygDin}/10</b></span><span class="dim">Appen: ${arTal(t.betygApp) ? `${t.betygApp}/10` : "–"}</span>
-        ${arTal(t.lossnoDin) ? `<span>Lössnö: <b>${t.lossnoDin}</b>${arTal(t.lossnoApp) ? ` <span class="dim">(appen ${t.lossnoApp})</span>` : ""}</span>` : ""}</div>
+        ${arTal(t.lossnoDin) ? `<span>Snö: <b>${t.lossnoDin}</b>${arTal(t.lossnoApp) ? ` <span class="dim">(appen ${t.lossnoApp})</span>` : ""}</span>` : ""}</div>
       ${t.anteckning ? `<div class="liten">${esc(t.anteckning)}</div>` : ""}
       <div><button class="lnk" data-tur-ta-bort="${esc(t.id)}" style="padding:0${turBekrafta === t.id ? ";color:var(--fara);font-weight:600" : ""}">${turBekrafta === t.id ? "Ja, ta bort turen" : "Ta bort"}</button></div>
     </div>`).join("")}</div>`;
@@ -2177,7 +2186,7 @@ function kartTillbehor(karta, lager) {
 }
 
 // ---------- Snökarta ----------
-// Lössnö-index i ett rutnät på 9 x 9 punkter runt platsen, ritat på en karta.
+// Snöindex i ett rutnät på 9 x 9 punkter runt platsen, ritat på en karta.
 let kartDag = null;
 const snoKarta = { oppen: false, data: null, nyckel: null, dagar: 0, karta: null };
 const NAT = { n: 9, dLat: 0.45, dLon: 0.95 };
@@ -2227,7 +2236,7 @@ async function visaKarta() {
   const fram = Math.max(0, Math.round((Date.parse(kartDag.forsta + "T12:00Z") - Date.parse(datumStr(new Date()) + "T12:00Z")) / 864e5));
   const dagar = Math.min(9, Math.max(3, fram + 2));
   const behoverData = !snoKarta.data || snoKarta.nyckel !== nyckel || snoKarta.dagar < dagar || Date.now() - snoKarta.data.tid > 30 * 60e3;
-  if (behoverData || !window.L) st.innerHTML = laddarHtml("Räknar lössnö i området");
+  if (behoverData || !window.L) st.innerHTML = laddarHtml("Räknar snöindex i området");
   try {
     await laddaKartbibliotek();
     if (behoverData) { snoKarta.data = await hamtaSnoNat(nu.p, dagar); snoKarta.nyckel = nyckel; snoKarta.dagar = dagar; }
@@ -2274,7 +2283,7 @@ function ritaKarta() {
   celler.forEach(c => {
     const omr = [[c.pt[0] - halvLat, c.pt[1] - halvLon], [c.pt[0] + halvLat, c.pt[1] + halvLon]];
     L.rectangle(omr, { stroke: c === bast, color: "#1F3A44", weight: 3, fillColor: indexFarg(c.v), fillOpacity: 0.5 })
-      .bindPopup(`<b>Lössnö ${c.v}/10</b><br>${tal(c.L.total, " cm", c.L.total < 10 && c.L.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen<br>Snödjup ${arTal(c.L.djup) ? Math.round(c.L.djup * 100) + " cm" : "–"}<br>Höjd ca ${Math.round(c.hojd)} m${c.L.skare ? "<br><b>Risk för skare</b>" : ""}`)
+      .bindPopup(`<b>Snöindex ${c.v}/10</b><br>${tal(c.L.total, " cm", c.L.total < 10 && c.L.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen<br>Snödjup ${arTal(c.L.djup) ? Math.round(c.L.djup * 100) + " cm" : "–"}<br>Höjd ca ${Math.round(c.hojd)} m${c.L.skare ? "<br><b>Risk för skare</b>" : ""}`)
       .addTo(karta);
   });
   L.circleMarker(centrum, { radius: 7, color: "#fff", weight: 2, fillColor: "#1F3A44", fillOpacity: 1 }).bindPopup(esc(nu.p.name)).addTo(karta);
@@ -2324,7 +2333,7 @@ function jamforHtml() {
   // [rubrik, värde A, värde B, text A, text B, "hog" om högst är bäst, "lag" om lägst, null om ingen vinnare]
   const rader = [
     [`Betyg för ${aktivitet.toLowerCase()}`, A.betyg, B.betyg, `${A.betyg}/10`, `${B.betyg}/10`, "hog"],
-    ...(vinter ? [["Lössnö", A.lossno, B.lossno, arTal(A.lossno) ? `${A.lossno}/10` : "–", arTal(B.lossno) ? `${B.lossno}/10` : "–", "hog"]] : []),
+    ...(vinter ? [["Snöindex", A.lossno, B.lossno, arTal(A.lossno) ? `${A.lossno}/10` : "–", arTal(B.lossno) ? `${B.lossno}/10` : "–", "hog"]] : []),
     ["Temperatur", A.tmax, B.tmax, `${grad(A.tmin)} till ${grad(A.tmax)}`, `${grad(B.tmin)} till ${grad(B.tmax)}`, null],
     ["Känns som", A.kansla, B.kansla, grad(A.kansla), grad(B.kansla), (svManad() >= 10 || svManad() <= 4) ? "hog" : null],
     ["Vind", A.vind, B.vind, tal(A.vind, " m/s"), tal(B.vind, " m/s"), aktivitet === "Segling" ? null : "lag"],
@@ -2513,7 +2522,7 @@ function segelHtml({ huvud, forsta, arIdag, nuTimme }) {
   </div>`;
 }
 
-// ---------- Lössnö-index ----------
+// ---------- Snöindex (hur bra lössnön är, 1–10) ----------
 // Räknar på nysnö senaste 3 dygnen (nyast väger mest), hur kallt det har varit
 // sedan dess, hur mycket det har blåst och hur djup snön är.
 function lossnoIndex(huvud, ref) {
@@ -2533,7 +2542,7 @@ function lossnoIndex(huvud, ref) {
   const pNy = Math.min(5, vagd / 4);
   const pKyla = !arTal(tMax48) ? 0.75 : tMax48 <= -6 ? 1.5 : tMax48 <= -2 ? 1 : tMax48 <= 0 ? 0.5 : 0;
   const pVind = !arTal(vMax24) ? 0.75 : vMax24 <= 4 ? 1.5 : vMax24 <= 7 ? 1 : vMax24 <= 10 ? 0.5 : 0;
-  const pDjup = !arTal(djup) ? 0.5 : djup >= 0.5 ? 1 : djup >= 0.3 ? 0.5 : 0;
+  const pDjup = !arTal(djup) ? 0.5 : djup >= 0.6 ? 1 : djup >= 0.4 ? 0.5 : 0;
   let index = Math.round(Math.max(1, Math.min(10, 1 + pNy + pKyla + pVind + pDjup)));
   // Töväder utan ny snö efteråt ger skare
   let sistaTo = -1;
@@ -2543,7 +2552,7 @@ function lossnoIndex(huvud, ref) {
     const snoEfter = summa(H.snowfall.slice(sistaTo, ref)) ?? 0;
     if (snoEfter < 3 && (temp[ref] ?? 0) < 0) { skare = true; index = Math.min(index, 3); }
   }
-  const forLite = arTal(djup) && djup < 0.15;
+  const forLite = arTal(djup) && djup < 0.25; // under 25 cm går det bara att köra på packade leder
   if (forLite) index = Math.min(index, 2);
   const kommande = summa(H.snowfall.slice(ref, ref + 24)) ?? 0;
   return { index, total, n24, tMax48, vMax24, djup, skare, forLite, kommande };
@@ -2564,8 +2573,8 @@ function traffHtml(T, W) {
   </div>`;
 }
 
-// Lössnö-index justerat efter dina egna betyg på turerna, med tak för skare och för lite snö.
-// Samma värde används i lössnö-kortet och i skoterbetyget, så att de aldrig säger olika saker.
+// Snöindex justerat efter dina egna betyg på turerna, med tak för skare och för lite snö.
+// Samma värde används i snöindex-kortet och i skoterbetyget, så att de aldrig säger olika saker.
 function lossnoJusterat(L0, akt = aktivitet) {
   if (!L0) return null;
   const lk = korrektion(akt, "lossno");
@@ -2585,7 +2594,7 @@ function lossnoHtml(L0, arIdag, forsta, obs) {
     L.vMax24 <= 7 ? `Högst ${tal(L.vMax24, " m/s")} senaste dygnet, lite packat på öppna ytor.` : `Upp till ${tal(L.vMax24, " m/s")} senaste dygnet, risk för vindpackad snö på kalfjäll och myrar.`;
   const djupText = !arTal(L.djup) ? "Finns inte för platsen." : `${Math.round(L.djup * 100)} cm${L.forLite ? ", för lite för att köra i terrängen." : "."}`;
   return `<div class="kort">
-    <div class="kortrubrik">${ikon("sno")} Lössnö-index ${arIdag ? "just nu" : esc(etikett(forsta).toLowerCase())}</div>
+    <div class="kortrubrik">${ikon("sno")} Snöindex ${arIdag ? "just nu" : esc(etikett(forsta).toLowerCase())}</div>
     <div style="display:flex;align-items:center;gap:16px;margin-top:8px;flex-wrap:wrap">
       <div class="kond num" style="font-size:56px;font-weight:700;line-height:1;color:${farg}">${L.index}<span class="dim" style="font-size:24px">/10</span></div>
       <div style="font-size:18px;font-weight:600">${ord}</div>
@@ -2600,7 +2609,7 @@ function lossnoHtml(L0, arIdag, forsta, obs) {
       ${obs ? `<dt>Uppmätt</dt><dd>${esc(`${obs.kod === "flackvis" ? "Fläckvis snö" : obs.kod === "spar" ? "Under 1 cm" : `${obs.cm} cm`} vid SMHI:s station ${obs.namn}, ${obs.km} km bort (mätt ${new Date(obs.tid).toLocaleDateString("sv-SE", { day: "numeric", month: "short", timeZone: "Europe/Stockholm" })} kl ${new Date(obs.tid).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" })}).`)}${Date.now() - obs.tid > 36 * 3600e3 ? ` <span class="dim">Stationen rapporterar inte varje dag, så värdet är ${Math.round((Date.now() - obs.tid) / 864e5)} dygn gammalt.</span>` : ""}${arTal(L.djup) && Math.abs(obs.cm - L.djup * 100) >= 15 ? ` <span style="color:var(--boj)">Modellen och mätningen skiljer ${Math.round(Math.abs(obs.cm - L.djup * 100))} cm, lita mer på mätningen.</span>` : ""}</dd>` : ""}
     </dl>
     ${L.kommande >= 2 ? `<p style="margin:12px 0 0;font-size:15px"><b>${tal(L.kommande, " cm", L.kommande < 10 && L.kommande % 1 ? 1 : 0)} nysnö väntas närmaste dygnet</b>, så det kan bli bättre.</p>` : ""}
-    ${lk.varde ? `<div class="larde">Justerat ${tecken(lk.varde)} efter hur du har betygsatt lössnön på ${lk.antal} turer.</div>` : ""}
+    ${lk.varde ? `<div class="larde">Justerat ${tecken(lk.varde)} efter hur du har betygsatt snön på ${lk.antal} turer.</div>` : ""}
     ${kalla("Räknat på vädermodellernas snöfall, temperatur och vind. Lokalt kan det skilja mycket, särskilt mellan skog och kalfjäll.")}
   </div>`;
 }
@@ -2740,7 +2749,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
     kartDag = { forsta, arIdag };
     h += `<div class="kort" id="sno-karta-kort">
       <div class="kortrubrik">${ikon("berg")} Snökarta</div>
-      <p style="margin:8px 0 0;font-size:15px">Var lössnön troligen är bäst i ett område på ca 10 × 10 mil runt platsen, ${arIdag ? "just nu" : `kl. 10 ${esc(etikett(forsta).toLowerCase())}`}. Tryck på en ruta för detaljer.</p>
+      <p style="margin:8px 0 0;font-size:15px">Var snön troligen är bäst i ett område på ca 10 × 10 mil runt platsen, ${arIdag ? "just nu" : `kl. 10 ${esc(etikett(forsta).toLowerCase())}`}. Tryck på en ruta för detaljer.</p>
       <div id="sno-karta-status"></div>
       <div id="sno-karta" hidden></div>
       <div class="skala-farg" id="sno-karta-skala" hidden><span>Dålig</span><i></i><span>Puder</span></div>
@@ -2870,7 +2879,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
         let li = justera(L0.index, korrektion(aktivitet, "lossno").varde);
         if (L0.skare) li = Math.min(li, 3);
         if (L0.forLite) li = Math.min(li, 2);
-        rader.push(`Lössnö ${li}/10: ${tal(L0.total, " cm", L0.total < 10 && L0.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen${arTal(L0.djup) ? `, ${Math.round(L0.djup * 100)} cm snödjup` : ""}${L0.skare ? ", risk för skare" : ""}`);
+        rader.push(`Snöindex ${li}/10: ${tal(L0.total, " cm", L0.total < 10 && L0.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen${arTal(L0.djup) ? `, ${Math.round(L0.djup * 100)} cm snödjup` : ""}${L0.skare ? ", risk för skare" : ""}`);
       }
     }
     if (senastBasta && aktivitet !== BARA) rader.push(senastBasta);
@@ -3043,6 +3052,10 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.7", datum: "2026-12-16", andringar: [
+    "Skoterbetyget följer snödjupet. Under 10 cm blir det högst 1/10, 10–25 cm räcker bara till packade leder (högst 3/10), 25–40 cm går på leder och myrar (högst 6/10), 40–60 cm går i skogen om du aktar block och diken (högst 8/10). Först från 60 cm kan det bli 10/10.",
+    "Lössnö-index heter nu Snöindex. Snöindexet kräver också mer snö: under 25 cm blir det högst 2/10.",
+  ] },
   { nr: "2.6", datum: "2026-12-16", andringar: [
     "Skoterbetyget räknar nu med lössnön. Dålig lössnö (3/10 eller lägre) drar av 3–4 poäng, lössnö som bara är okej drar av 1, och riktigt bra puder (8/10 eller mer) ger 1 extra. Skare drar av 3.",
     "Tipset om lössnön står först, så att du direkt ser om dagen är bättre för leder än för terrängen.",

@@ -6,7 +6,7 @@ const FALL = [
   ["allt nere", "Båttur", { geo: "nere", huvud: "nere", modeller: "nere", smhi: "nere", hav: "nere", kvart: "nere", is: "nere", kp: "nere" }, "ingen kontakt"],
   ["SMHI svarar inte", "Båttur", { smhi: "fel" }, "Kunde inte läsa SMHI"],
   ["delar nere", "Fiske", { modeller: "fel", hav: "fel", kvart: "fel", is: "fel" }, "Uppdaterad"],
-  ["isdata saknar fält", "Snöskoter", { is: { daily: { time: ["2026-01-01"] } } }, "Lössnö-index"],
+  ["isdata saknar fält", "Snöskoter", { is: { daily: { time: ["2026-01-01"] } } }, "Snöindex"],
   ["okänd plats", "Båttur", { geo: { results: [] } }, "Hittade ingen plats"],
 ];
 (async () => {

@@ -321,24 +321,28 @@ async function lossnoIBetyget() {
   const { ctx, p, fel } = await sida({ forinstall: s => { localStorage.setItem("vk-platser", JSON.stringify(s)); localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); }, arg: SPARAD });
   await p.goto(BAS); await klar(p);
   const r = await p.evaluate(() => {
-    const bas = { tmax: -5, tmin: -10, vind: 3, by: 6, regn: 0, kod: 3, sno: 0.5 };
+    const bas = { tmax: -5, tmin: -10, vind: 3, by: 6, regn: 0, kod: 3, sno: 0.8 };
     const L = (index, extra = {}) => ({ index, total: 0, n24: 0, djup: 0.5, skare: false, forLite: false, kommande: 0, ...extra });
     const dalig = betygDag("Snöskoter", { ...bas, lossno: L(3) });
     return { utan: betygDag("Snöskoter", bas).betyg, dalig: dalig.betyg, daligTips: dalig.tips[0] || "", bra: betygDag("Snöskoter", { ...bas, lossno: L(9), tmax: 2 }).betyg,
       braUtan: betygDag("Snöskoter", { ...bas, tmax: 2 }).betyg, skare: betygDag("Snöskoter", { ...bas, lossno: L(6, { skare: true }) }).betyg,
       lite: betygDag("Snöskoter", { ...bas, sno: 0.1, lossno: L(2, { forLite: true }) }).betyg, liteUtan: betygDag("Snöskoter", { ...bas, sno: 0.1 }).betyg,
-      skidor: betygDag("Skidor", { ...bas, lossno: L(2) }).betyg, skidorUtan: betygDag("Skidor", bas).betyg };
+      skidor: betygDag("Skidor", { ...bas, lossno: L(2) }).betyg, skidorUtan: betygDag("Skidor", bas).betyg,
+      djup: [0.05, 0.15, 0.3, 0.5, 0.8].map(sno => betygDag("Snöskoter", { ...bas, sno }).betyg) };
   });
-  krav(r.dalig === r.utan - 3 && r.daligTips.includes("Dålig lössnö"), `dålig lössnö drar inte ner skoterbetyget rätt (${JSON.stringify(r)})`);
+  krav(r.dalig === r.utan - 3 && r.daligTips.includes("Snöindex 3/10: dålig lössnö"), `dålig lössnö drar inte ner skoterbetyget rätt (${JSON.stringify(r)})`);
   krav(r.bra === r.braUtan + 1, `bra puder lyfter inte skoterbetyget (${r.bra} mot ${r.braUtan})`);
   krav(r.skare === r.utan - 3, "skare drar inte ner skoterbetyget");
   krav(r.lite === r.liteUtan, "för lite snö dras av två gånger");
   krav(r.skidor === r.skidorUtan, "lössnön påverkar betyget för skidor");
+  // Perfekt väder men olika snödjup: 5 cm ingen skoterdag, 15 cm bara leder, 30 cm leder och myrar, 50 cm skogen, 80 cm allt
+  const tak = [1, 3, 6, 8, 10];
+  krav(r.djup.every((b, k) => b <= tak[k]) && r.djup[4] === 10, `skoterbetyget följer inte snödjupet (5/15/30/50/80 cm gav ${r.djup.join("/")})`);
   // I appen: säger lössnö-kortet dålig lössnö ska betyget för samma dag säga det också
   for (const period of ["Idag", "Imorgon"]) {
     await p.click(`[data-p="${period}"]`); await p.waitForTimeout(150);
-    const t = await text(p), m = t.match(/Lössnö-index[^0-9]*?(\d+)\s*\/\s*10/);
-    if (m && +m[1] <= 3 && !/för lite för att köra/.test(t)) krav(/Dålig lössnö \(|Risk för skare, lössnö/.test(t), `${period}: lössnö-kortet visar ${m[1]}/10 men betyget säger inget om det`);
+    const t = await text(p), m = t.match(/Snöindex (?:just nu|\S+ \S+)[^0-9]*?(\d+)\s*\/\s*10/);
+    if (m && +m[1] <= 3 && !/för lite för att köra/.test(t)) krav(/Snöindex \d+\/10: (dålig lössnö|risk för skare)/.test(t), `${period}: lössnö-kortet visar ${m[1]}/10 men betyget säger inget om det`);
   }
   if (fel.length) problem.push("lössnö i betyget: JS-fel " + fel.join(" | "));
   await ctx.close();
