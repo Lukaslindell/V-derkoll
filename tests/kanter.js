@@ -294,7 +294,7 @@ async function snodjupKoder() {
   // SMHI skriver -0.02 för fläckvis snö och -0.01 för under en halv centimeter. Det får aldrig bli "-2 cm".
   for (const [kod, vantat] of [["-0.02", "Fläckvis snö"], ["-0.01", "Under 1 cm"]]) {
     const { ctx, p, fel } = await sida({ forinstall: s => { localStorage.setItem("vk-platser", JSON.stringify(s)); localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); }, arg: SPARAD });
-    await ctx.route(/metobs.*parameter\/8\/station\//, r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: [{ date: Date.now() - 3 * 3600e3, value: kod, quality: "G" }] }) }));
+    await ctx.route(/metobs.*parameter\/(8|52)\/station\//, r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: [{ date: Date.now() - 3 * 3600e3, value: kod, quality: "G" }] }) }));
     await p.goto(BAS); await klar(p); await p.waitForTimeout(500);
     const t = await text(p);
     krav(t.includes(vantat) && !/-\d+ cm vid SMHI/.test(t), `snödjupskoden ${kod} visas fel: ${(t.match(/Uppmätt.{0,60}/) || ["saknas"])[0]}`);
@@ -303,11 +303,23 @@ async function snodjupKoder() {
   }
 }
 
+async function snodjupManuell() {
+  // Ingen automatisk station svarar, men en manuell station mätte för 4 dygn sedan: värdet ska visas med sin ålder
+  const { ctx, p, fel } = await sida({ forinstall: s => { localStorage.setItem("vk-platser", JSON.stringify(s)); localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); }, arg: SPARAD });
+  await ctx.route(/metobs.*parameter\/52/, r => r.abort());
+  await ctx.route(/metobs.*parameter\/8\/station\//, r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: [{ date: Date.now() - 4 * 864e5, value: "0.41", quality: "G" }] }) }));
+  await p.goto(BAS); await klar(p); await p.waitForTimeout(500);
+  const t = await text(p);
+  krav(t.includes("41 cm vid SMHI") && t.includes("4 dygn gammalt"), `manuell snöstation visas inte rätt: ${(t.match(/Uppmätt.{0,90}/) || ["saknas"])[0]}`);
+  if (fel.length) problem.push("manuell snöstation: JS-fel " + fel.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }

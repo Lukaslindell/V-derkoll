@@ -809,14 +809,21 @@ function yrTillDagar(d) {
   };
 }
 
-// Uppmätt snödjup från SMHI:s närmaste mätstation (mäts en gång per dygn, kl 06).
-// Stationslistan är stor, så bara aktiva stationer sparas i telefonen i två veckor.
-async function snoStationer() {
-  const sparad = lagra.get("vk-snost", null);
+// Uppmätt snödjup från SMHI:s närmaste mätstation.
+// Två sorters stationer: automatiska (parameter 52, mäter varje minut) och manuella (parameter 8, kl 06 UTC,
+// men många manuella stationer rapporterar bara några gånger i månaden). Automatiska provas först.
+// Stationslistorna är stora, så bara aktiva stationer sparas i telefonen i två veckor.
+const SNO_PARAM = [
+  { param: 52, period: "latest-day", maxAlder: 864e5 },        // automatisk: senaste dygnet
+  { param: 8, period: "latest-months", maxAlder: 7 * 864e5 },  // manuell: upp till en vecka gammal
+];
+async function snoStationer(param) {
+  try { localStorage.removeItem("vk-snost"); } catch (e) {} // gammal lista från version 2.5
+  const nyckel = "vk-snost-" + param, sparad = lagra.get(nyckel, null);
   if (sparad && Array.isArray(sparad.lista) && Date.now() - sparad.tid < 14 * 864e5) return sparad.lista;
-  const d = await hamtaJson("https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/8.json", 20000);
+  const d = await hamtaJson(`https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/${param}.json`, 20000);
   const lista = (d.station || []).filter(s => s.active && arTal(s.latitude) && arTal(s.longitude)).map(s => [s.id ?? s.key, s.name, s.latitude, s.longitude]);
-  if (lista.length) lagra.set("vk-snost", { tid: Date.now(), lista });
+  if (lista.length) lagra.set(nyckel, { tid: Date.now(), lista });
   return lista;
 }
 function avstandKm(la1, lo1, la2, lo2) {
@@ -824,22 +831,24 @@ function avstandKm(la1, lo1, la2, lo2) {
   return 12742 * Math.asin(Math.sqrt(a));
 }
 async function hamtaSnodjupObs(lat, lon) {
-  try {
-    const nara = (await snoStationer()).map(s => ({ id: s[0], namn: s[1], km: avstandKm(lat, lon, s[2], s[3]) })).filter(s => s.km <= 40).sort((a, b) => a.km - b.km).slice(0, 3);
+  for (const { param, period, maxAlder } of SNO_PARAM) {
+    let nara = [];
+    try { nara = (await snoStationer(param)).map(s => ({ id: s[0], namn: s[1], km: avstandKm(lat, lon, s[2], s[3]) })).filter(s => s.km <= 50).sort((a, b) => a.km - b.km).slice(0, 4); }
+    catch (e) { continue; } // ingen stationslista, prova nästa sort
     for (const s of nara) {
       try {
-        const d = await hamtaJson(`https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/8/station/${encodeURIComponent(s.id)}/period/latest-day/data.json`, 9000);
-        const v = (d.value || []).filter(x => x && x.value !== null && x.value !== "" && arTal(parseFloat(x.value))).pop();
+        const d = await hamtaJson(`https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/${param}/station/${encodeURIComponent(s.id)}/period/${period}/data.json`, 9000);
+        const v = (d.value || []).filter(x => x && x.value !== null && x.value !== "" && arTal(parseFloat(x.value)) && arTal(+x.date)).pop();
         if (!v) continue;
         const tid = +v.date;
-        if (!tid || Date.now() - tid > 2 * 864e5) continue; // för gammalt värde räknas inte
+        if (Date.now() - tid > maxAlder) continue; // för gammalt värde räknas inte
         // SMHI skriver koder som negativa värden: -0.01 = mindre än 0,5 cm snö, -0.02 = fläckvis snö
         const m = parseFloat(v.value), kod = Math.abs(m + 0.01) < 1e-6 ? "spar" : Math.abs(m + 0.02) < 1e-6 ? "flackvis" : null;
         if (m < 0 && !kod) continue;
-        return { namn: s.namn, km: Math.round(s.km), cm: kod ? 0 : Math.round(m * 100), kod, tid };
+        return { namn: s.namn, km: Math.round(s.km), cm: kod ? 0 : Math.round(m * 100), kod, tid, auto: param === 52 };
       } catch (e) { /* prova nästa station */ }
     }
-  } catch (e) { /* ingen stationslista */ }
+  }
   return null;
 }
 
@@ -2568,7 +2577,7 @@ function lossnoHtml(L0, arIdag, forsta, obs) {
       <dt>Kyla</dt><dd>${esc(kylaText)}</dd>
       <dt>Vind</dt><dd>${esc(vindText)}</dd>
       <dt>Snödjup</dt><dd>${esc(djupText)}</dd>
-      ${obs ? `<dt>Uppmätt</dt><dd>${esc(`${obs.kod === "flackvis" ? "Fläckvis snö" : obs.kod === "spar" ? "Under 1 cm" : `${obs.cm} cm`} vid SMHI:s station ${obs.namn}, ${obs.km} km bort (mätt ${new Date(obs.tid).toLocaleDateString("sv-SE", { day: "numeric", month: "short", timeZone: "Europe/Stockholm" })} kl ${new Date(obs.tid).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" })}).`)}${arTal(L.djup) && Math.abs(obs.cm - L.djup * 100) >= 15 ? ` <span style="color:var(--boj)">Modellen och mätningen skiljer ${Math.round(Math.abs(obs.cm - L.djup * 100))} cm, lita mer på mätningen.</span>` : ""}</dd>` : ""}
+      ${obs ? `<dt>Uppmätt</dt><dd>${esc(`${obs.kod === "flackvis" ? "Fläckvis snö" : obs.kod === "spar" ? "Under 1 cm" : `${obs.cm} cm`} vid SMHI:s station ${obs.namn}, ${obs.km} km bort (mätt ${new Date(obs.tid).toLocaleDateString("sv-SE", { day: "numeric", month: "short", timeZone: "Europe/Stockholm" })} kl ${new Date(obs.tid).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" })}).`)}${Date.now() - obs.tid > 36 * 3600e3 ? ` <span class="dim">Stationen rapporterar inte varje dag, så värdet är ${Math.round((Date.now() - obs.tid) / 864e5)} dygn gammalt.</span>` : ""}${arTal(L.djup) && Math.abs(obs.cm - L.djup * 100) >= 15 ? ` <span style="color:var(--boj)">Modellen och mätningen skiljer ${Math.round(Math.abs(obs.cm - L.djup * 100))} cm, lita mer på mätningen.</span>` : ""}</dd>` : ""}
     </dl>
     ${L.kommande >= 2 ? `<p style="margin:12px 0 0;font-size:15px"><b>${tal(L.kommande, " cm", L.kommande < 10 && L.kommande % 1 ? 1 : 0)} nysnö väntas närmaste dygnet</b>, så det kan bli bättre.</p>` : ""}
     ${lk.varde ? `<div class="larde">Justerat ${tecken(lk.varde)} efter hur du har betygsatt lössnön på ${lk.antal} turer.</div>` : ""}
@@ -3014,6 +3023,10 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.5.2", datum: "2026-12-16", andringar: [
+    "Rättat: uppmätt snödjup visades nästan aldrig. Appen frågade bara SMHI:s manuella stationer om det senaste dygnet, men de flesta rapporterar bara några gånger i månaden. Nu provas först SMHI:s automatiska stationer, som mäter varje minut, och sedan manuella stationer upp till en vecka bakåt inom 5 mil.",
+    "Är mätningen mer än ett dygn gammal står det hur gammal den är.",
+  ] },
   { nr: "2.5.1", datum: "2026-12-16", andringar: [
     "Rättat: SMHI:s koder för snödjup visades som \"-2 cm\" och \"-1 cm\". Nu står det \"Fläckvis snö\" och \"Under 1 cm\", och mättiden visas i svensk tid.",
     "Rättat: ett VMA för en annan kommun i samma län, t.ex. Sundsvall, visades överst för Köpmanholmen. Nu visas ett VMA bara i kommunen det gäller, eller i hela länet om det gäller hela länet.",
