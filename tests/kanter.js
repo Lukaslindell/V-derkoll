@@ -330,7 +330,7 @@ async function lossnoIBetyget() {
       skidor: betygDag("Skidor", { ...bas, lossno: L(2) }).betyg, skidorUtan: betygDag("Skidor", bas).betyg,
       djup: [0.05, 0.15, 0.3, 0.5, 0.8].map(sno => betygDag("Snöskoter", { ...bas, sno }).betyg) };
   });
-  krav(r.dalig === 5 && r.daligTips.includes("Snöindex 3/10: dålig lössnö"), `snöindex 3 ska ge högst 5/10 (${JSON.stringify(r)})`);
+  krav(r.dalig === 5 && r.daligTips.startsWith("Snöindex 3/10,") && r.daligTips.includes("Bättre för leder"), `snöindex 3 ska ge högst 5/10 (${JSON.stringify(r)})`);
   krav(r.bra === r.braUtan, `bra puder ska inte sänka betyget (${r.bra} mot ${r.braUtan})`);
   krav(r.skare === 4, `skare ska ge högst 4/10, gav ${r.skare}`);
   krav(r.lite === r.liteUtan, "för lite snö dras av två gånger");
@@ -342,7 +342,7 @@ async function lossnoIBetyget() {
   for (const period of ["Idag", "Imorgon"]) {
     await p.click(`[data-p="${period}"]`); await p.waitForTimeout(150);
     const t = await text(p), m = t.match(/Snöindex (?:just nu|\S+ \S+)[^0-9]*?(\d+)\s*\/\s*10/);
-    if (m && +m[1] <= 3 && !/för lite för att köra/.test(t)) krav(/Snöindex \d+\/10: (dålig lössnö|risk för skare)/.test(t), `${period}: lössnö-kortet visar ${m[1]}/10 men betyget säger inget om det`);
+    if (m && +m[1] <= 3 && !/för lite för att köra/.test(t)) krav(/Snöindex \d+\/10, [^.]+\. Bättre för leder/.test(t), `${period}: lössnö-kortet visar ${m[1]}/10 men betyget säger inget om det`);
   }
   if (fel.length) problem.push("lössnö i betyget: JS-fel " + fel.join(" | "));
   await ctx.close();
@@ -366,7 +366,7 @@ async function sammaSvar() {
     krav(rad("Betyg för") && parseInt(rad("Betyg för")[1]) === betyg, `${period}: jämförelsen ger ${rad("Betyg för")?.[1]} men betyget är ${betyg}/10`);
     krav(rad("Snöindex") && parseInt(rad("Snöindex")[1]) === sno, `${period}: jämförelsen ger snöindex ${rad("Snöindex")?.[1]} men kortet ${sno}/10`);
     await p.click("[data-dela]"); const delat = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
-    krav(delat.includes(`Snöskoter: ${betyg}/10`) && delat.includes(`Snöindex ${sno}/10`), `${period}: delningstexten säger något annat än appen (${delat.split("\n").slice(2, 6).join(" | ")})`);
+    krav(delat.includes(`Snöskoter: ${betyg}/10`) && delat.includes(`Snöindex ${sno}/10,`), `${period}: delningstexten säger något annat än appen (${delat.split("\n").slice(2, 6).join(" | ")})`);
     if (!(await p.locator("#sno-karta.leaflet-container").count())) await p.click("[data-sno-karta]");
     await p.waitForFunction(() => typeof snoKarta !== "undefined" && snoKarta.mittVarde !== undefined, null, { timeout: 15000 }).catch(() => {});
     await p.waitForTimeout(300);
@@ -413,16 +413,18 @@ async function rimligaBetyg() {
   // Typiska skoterdagar och vilket snöindex och betyg som är rimligt för någon som kör mest i lössnö.
   // Varje dag får ett intervall [min, max]. Hamnar appen utanför har något i formlerna ändrats åt fel håll.
   const S = [
-    ["pudderdag", [0, 0, 20], -8, 2, 5, 0.7, 0, -6, -12, null, [9, 10], [9, 10]],
-    ["lite nysnö", [0, 0, 5], -6, 3, 6, 0.6, 0, -5, -10, null, [5, 7], [7, 9]],
-    ["gammal snö i kyla", [0, 0, 0], -10, 2, 5, 0.7, 0, -8, -14, null, [4, 6], [6, 8]],
-    ["snöar hela dagen", [0, 0, 10], -5, 4, 8, 0.8, 12, -4, -7, null, [6, 8], [8, 10]],
-    ["blåsigt", [0, 0, 8], -10, 13, 20, 0.6, 0, -8, -12, null, [3, 5], [3, 5]],
-    ["töväder med regn", [0, 0, 0], 3, 4, 8, 0.7, 4, 3, 0, "tö", [1, 2], [1, 3]],
-    ["skare", [0, 0, 0], -8, 3, 6, 0.6, 0, -6, -12, "skare", [1, 3], [3, 4]],
-    ["sträng kyla", [0, 0, 0], -22, 1, 3, 0.7, 0, -22, -28, null, [4, 6], [4, 6]],
-    ["tunt snötäcke 30 cm", [0, 0, 10], -6, 2, 5, 0.3, 0, -5, -9, null, [4, 6], [5, 6]],
-    ["blötsnö kring 0°", [0, 0, 10], 0.3, 3, 6, 0.7, 0, 0.3, -2, null, [2, 3], [4, 5]],
+    ["pudderdag", [0, 0, 20], -8, 2, 5, 0.7, 0, -6, -12, null, [9, 10], [9, 10], "Puder"],
+    ["lite nysnö", [0, 0, 5], -6, 3, 6, 0.6, 0, -5, -10, null, [5, 7], [7, 9], "Lössnö"],
+    ["gammal snö i kyla", [0, 0, 0], -10, 2, 5, 0.7, 0, -8, -14, null, [4, 6], [6, 8], "Packad snö"],
+    ["snöar hela dagen", [0, 0, 10], -5, 4, 8, 0.8, 12, -4, -7, null, [6, 8], [8, 10], "Lössnö"],
+    ["blåsigt", [0, 0, 8], -10, 13, 20, 0.6, 0, -8, -12, null, [3, 5], [3, 5], "Vindpackad snö"],
+    ["töväder med regn", [0, 0, 0], 3, 4, 8, 0.7, 4, 3, 0, "tö", [1, 2], [1, 3], "Blötsnö"],
+    ["skare", [0, 0, 0], -8, 3, 6, 0.6, 0, -6, -12, "skare", [1, 3], [3, 4], "Skare"],
+    ["nysnö på skare", [0, 0, 6], -8, 3, 6, 0.6, 0, -6, -12, "skare", [3, 7], [4, 9], "Lössnö på skarebotten"],
+    ["nästan ingen snö", [0, 0, 1], -5, 2, 4, 0.03, 0, -4, -8, null, [1, 2], [1, 1], "Nästan ingen snö"],
+    ["sträng kyla", [0, 0, 0], -22, 1, 3, 0.7, 0, -22, -28, null, [4, 6], [4, 6], "Packad snö"],
+    ["tunt snötäcke 30 cm", [0, 0, 10], -6, 2, 5, 0.3, 0, -5, -9, null, [4, 6], [5, 6], "Lössnö"],
+    ["blötsnö kring 0°", [0, 0, 10], 0.3, 3, 6, 0.7, 0, 0.3, -2, null, [2, 3], [4, 5], "Blötsnö"],
   ];
   const { ctx, p, fel } = await sida({ forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
   await p.goto(BAS); await klar(p);
@@ -435,10 +437,11 @@ async function rimligaBetyg() {
       H.wind_speed_10m.push(v); H.snow_depth.push(djup); H.precipitation.push(typ === "tö" && alder <= 24 ? regn / 24 : 0);
     }
     const L = lossnoIndex({ hourly: H }, ref);
-    return [L ? L.index : null, betygDag("Snöskoter", { tmax, tmin, vind: v, by, regn, kod: regn > 0 ? 71 : 2, sno: djup, snofall: typ ? 0 : regn, lossno: L, iso: "2027-01-15" }).betyg];
+    return [L ? L.index : null, snoTyp(L)?.typ, betygDag("Snöskoter", { tmax, tmin, vind: v, by, regn, kod: regn > 0 ? 71 : 2, sno: djup, snofall: typ ? 0 : regn, lossno: L, iso: "2027-01-15" }).betyg];
   }), S.map(x => x.slice(0, 10)));
-  S.forEach(([namn, , , , , , , , , , [smin, smax], [bmin, bmax]], k) => {
-    const [sno, betyg] = ut[k];
+  S.forEach(([namn, , , , , , , , , , [smin, smax], [bmin, bmax], vantadTyp], k) => {
+    const [sno, typ, betyg] = ut[k];
+    krav(typ === vantadTyp, `${namn}: snötypen blev "${typ}", väntade "${vantadTyp}"`);
     krav(sno >= smin && sno <= smax, `${namn}: snöindex ${sno}, rimligt är ${smin}–${smax}`);
     krav(betyg >= bmin && betyg <= bmax, `${namn}: skoterbetyg ${betyg}, rimligt är ${bmin}–${bmax}`);
   });

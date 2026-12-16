@@ -1030,10 +1030,11 @@ function betygDag(akt, dag) {
         if (L && !L.forLite) {
           const snoTak = L.skare ? 4 : Math.min(10, L.index + 2);
           tak = Math.min(tak, snoTak);
-          if (L.skare) tips.unshift(`Snöindex ${L.index}/10: risk för skare. Bättre för leder än för terrängen.`);
-          else if (L.index <= 3) tips.unshift(`Snöindex ${L.index}/10: dålig lössnö. Bättre för leder än för terrängen.`);
-          else if (L.index <= 5) tips.unshift(`Snöindex ${L.index}/10: snön är bara okej.`);
-          else if (L.index >= 8) tips.unshift(`Snöindex ${L.index}/10: riktigt bra puder.`);
+          const typ = snoTyp(dag.lossno)?.typ.toLowerCase() || "okänd snötyp";
+          if (L.skare || L.index <= 3) tips.unshift(`Snöindex ${L.index}/10, ${typ}. Bättre för leder än för terrängen.`);
+          else if (L.index <= 5) tips.unshift(`Snöindex ${L.index}/10, ${typ}. Snön är bara okej.`);
+          else if (L.index >= 8) tips.unshift(`Snöindex ${L.index}/10, ${typ}. Riktigt bra i terrängen.`);
+          else tips.unshift(`Snöindex ${L.index}/10, ${typ}.`);
         }
         // Snöar det mycket under dagen i kyla blir lössnön bättre för varje timme
         if (somSno && arTal(dag.snofall) && dag.snofall >= 5) { p += 1; tips.push(`Det snöar ca ${Math.round(dag.snofall)} cm under dagen, lössnön blir bättre.`); }
@@ -2367,9 +2368,10 @@ function jamforDag(iso) {
   const sol = solTider(U.p.latitude, U.p.longitude, iso);
   // Snöindex: samma beräkning som i snöindex-kortet och i betyget (just nu för idag, kl 10 för andra dagar)
   const lossno = VINTER.includes(aktivitet) ? lossnoJusterat(dd.lossno)?.index ?? null : null;
+  const snotyp = VINTER.includes(aktivitet) ? snoTyp(dd.lossno)?.typ || "–" : null;
   const varnTxt = U.varnTraffar.filter(t => t.kod !== "MESSAGE" && varnTak([t], iso, iso).tak < 10).map(t => NIVA_NAMN[t.kod])[0] || "";
   return { iso, betyg, tmax: dd.tmax, tmin: dd.tmin, kansla: d.apparent_temperature_min?.[i], vind: dd.vind, by: dd.by, regn: dd.regn, sno: dd.snofall,
-    ljus: sol.typ === "normal" ? sol.langd : sol.typ === "midnattssol" ? 1440 : 0, lossno, varnTxt, kod: dd.kod };
+    ljus: sol.typ === "normal" ? sol.langd : sol.typ === "midnattssol" ? 1440 : 0, lossno, snotyp, varnTxt, kod: dd.kod };
 }
 function jamforHtml() {
   const U = jamforUnderlag;
@@ -2383,7 +2385,7 @@ function jamforHtml() {
   // [rubrik, värde A, värde B, text A, text B, "hog" om högst är bäst, "lag" om lägst, null om ingen vinnare]
   const rader = [
     [`Betyg för ${aktivitet.toLowerCase()}`, A.betyg, B.betyg, `${A.betyg}/10`, `${B.betyg}/10`, "hog"],
-    ...(vinter ? [["Snöindex", A.lossno, B.lossno, arTal(A.lossno) ? `${A.lossno}/10` : "–", arTal(B.lossno) ? `${B.lossno}/10` : "–", "hog"]] : []),
+    ...(vinter ? [["Snöindex", A.lossno, B.lossno, arTal(A.lossno) ? `${A.lossno}/10` : "–", arTal(B.lossno) ? `${B.lossno}/10` : "–", "hog"], ["Snötyp", null, null, A.snotyp, B.snotyp, null]] : []),
     ["Temperatur", A.tmax, B.tmax, `${grad(A.tmin)} till ${grad(A.tmax)}`, `${grad(B.tmin)} till ${grad(B.tmax)}`, null],
     ["Känns som", A.kansla, B.kansla, grad(A.kansla), grad(B.kansla), (svManad() >= 10 || svManad() <= 4) ? "hog" : null],
     ["Vind", A.vind, B.vind, tal(A.vind, " m/s"), tal(B.vind, " m/s"), aktivitet === "Segling" ? null : "lag"],
@@ -2600,9 +2602,9 @@ function lossnoIndex(huvud, ref) {
   // Töväder utan ny snö efteråt ger skare
   let sistaTo = -1;
   for (let i = fran; i <= ref; i++) if (temp[i] > 0.5) sistaTo = i;
-  let skare = false;
+  let skare = false, snoEfter = null;
   if (sistaTo >= 0) {
-    const snoEfter = summa(H.snowfall.slice(sistaTo, ref)) ?? 0;
+    snoEfter = summa(H.snowfall.slice(sistaTo, ref)) ?? 0;
     if (snoEfter < 3 && (temp[ref] ?? 0) < 0) { skare = true; index = Math.min(index, 3); }
   }
   // Blöt snö: plusgrader senaste dygnet gör snön tung, och regn på snön gör den blöt
@@ -2616,7 +2618,9 @@ function lossnoIndex(huvud, ref) {
   if (forLite) index = Math.min(index, 2);
   else if (arTal(djup) && djup < 0.4) index = Math.min(index, 6); // tunt: lössnön bottnar
   const kommande = summa(H.snowfall.slice(ref, ref + 24)) ?? 0;
-  return { index, total, n24, tMax48, vMax24, djup, skare, forLite, kommande, blot, regnPaSno: regn24 >= 1 };
+  const tempNu = temp[ref];
+  return { index, total, n24, vagd, tMax48, tMax24, vMax24, djup, skare, forLite, kommande, blot, regnPaSno: regn24 >= 1, tempNu,
+    timmarSedanTo: sistaTo >= 0 ? ref - sistaTo : null, snoEfter };
 }
 
 function traffHtml(T, W) {
@@ -2634,6 +2638,25 @@ function traffHtml(T, W) {
   </div>`;
 }
 
+// Vilken sorts snö det troligen är, räknat på vädret timme för timme de senaste 3 dygnen fram till den valda tiden.
+// Ordningen spelar roll: det som påverkar snön mest just nu vinner.
+function snoTyp(L) {
+  if (!L) return null;
+  const cm = arTal(L.djup) ? Math.round(L.djup * 100) : null;
+  const dygn = h => (h < 30 ? "senaste dygnet" : `för ca ${Math.round(h / 24)} dygn sedan`);
+  const nyTxt = `${tal(L.total, " cm", L.total < 10 && L.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen`;
+  if (cm !== null && cm < 5) return { typ: "Nästan ingen snö", risk: "låg", farg: "var(--dim)", text: `Bara ${cm} cm snö på marken.` };
+  if (L.regnPaSno) return { typ: "Blötsnö", risk: "låg", farg: "var(--fara)", text: "Det har regnat på snön senaste dygnet. Den är blöt och tung, och fryser den blir det skare." };
+  if (L.blot || (arTal(L.tempNu) && L.tempNu > 0.5)) return { typ: "Blötsnö", risk: "låg", farg: "var(--boj)", text: `Plusgrader senaste dygnet (upp till ${grad(L.tMax24)}) gör snön tung och kladdig.` };
+  if (L.skare) return { typ: "Skare", risk: "hög", farg: "var(--fara)", text: `Det töade ${dygn(L.timmarSedanTo)} och har frusit igen, utan ny snö efteråt. Hård och isig yta.` };
+  if (L.timmarSedanTo !== null && L.snoEfter >= 3) return { typ: "Lössnö på skarebotten", risk: "medel", farg: "var(--boj)", text: `${tal(L.snoEfter, " cm", L.snoEfter < 10 && L.snoEfter % 1 ? 1 : 0)} nysnö har fallit sedan det töade ${dygn(L.timmarSedanTo)}. Under nysnön finns en hård skorpa.` };
+  if (arTal(L.vMax24) && L.vMax24 > 10) return { typ: "Vindpackad snö", risk: "medel", farg: "var(--boj)", text: `Vind upp till ${tal(L.vMax24, " m/s")} senaste dygnet packar snön och blåser bort lössnön på öppna ytor. I skogen kan den ligga kvar.` };
+  if (L.vagd >= 3) return L.index >= 8
+    ? { typ: "Puder", risk: "låg", farg: "var(--gran)", text: `${nyTxt} i kyla och svag vind. Lätt och djup lössnö.` }
+    : { typ: "Lössnö", risk: "låg", farg: "var(--gran)", text: `${nyTxt}, fallen i ${arTal(L.tMax48) && L.tMax48 <= -2 ? "kyla" : "nollgradigt väder"}.` };
+  return { typ: "Packad snö", risk: "medel", farg: "var(--dim)", text: `Ingen ny snö att tala om på 3 dygn (${nyTxt}). Snön har satt sig och är fastare.` };
+}
+
 // Snöindex justerat efter dina egna betyg på turerna, med tak för skare och för lite snö.
 // Samma värde används i snöindex-kortet och i skoterbetyget, så att de aldrig säger olika saker.
 function lossnoJusterat(L0, akt = aktivitet) {
@@ -2646,23 +2669,22 @@ function lossnoJusterat(L0, akt = aktivitet) {
 }
 function lossnoHtml(L0, arIdag, forsta, obs) {
   if (!L0) return "";
-  const L = lossnoJusterat(L0), lk = L.lk;
+  const L = lossnoJusterat(L0), lk = L.lk, typ = snoTyp(L0);
   const ord = L.index >= 8 ? "Riktigt bra puder" : L.index >= 6 ? "Bra lössnö" : L.index >= 4 ? "Okej, men inget extra" : "Dålig lössnö";
   const farg = L.index >= 6 ? "var(--gran)" : L.index >= 4 ? "var(--boj)" : "var(--fara)";
   const kylaText = !arTal(L.tMax48) ? "–" : L.tMax48 <= -2 ? `Högst ${grad(L.tMax48)} senaste 2 dygnen, kylan håller snön lätt.` :
     L.tMax48 <= 0.5 ? `Högst ${grad(L.tMax48)} senaste 2 dygnen, snön kan ha blivit lite tyngre.` : `Plusgrader senaste 2 dygnen (${grad(L.tMax48)}), snön blir tung och blöt.`;
   const vindText = !arTal(L.vMax24) ? "–" : L.vMax24 <= 4 ? `Högst ${tal(L.vMax24, " m/s")} senaste dygnet, snön ligger orörd.` :
-    L.vMax24 <= 7 ? `Högst ${tal(L.vMax24, " m/s")} senaste dygnet, lite packat på öppna ytor.` : `Upp till ${tal(L.vMax24, " m/s")} senaste dygnet, risk för vindpackad snö på kalfjäll och myrar.`;
+    L.vMax24 <= 10 ? `Högst ${tal(L.vMax24, " m/s")} senaste dygnet, lite packat på öppna ytor.` : `Upp till ${tal(L.vMax24, " m/s")} senaste dygnet, risk för vindpackad snö på kalfjäll och myrar.`;
   const djupText = !arTal(L.djup) ? "Finns inte för platsen." : `${Math.round(L.djup * 100)} cm${L.forLite ? ", för lite för att köra i terrängen." : "."}`;
   return `<div class="kort">
     <div class="kortrubrik">${ikon("sno")} Snöindex ${arIdag ? "just nu" : esc(etikett(forsta).toLowerCase())}</div>
     <div style="display:flex;align-items:center;gap:16px;margin-top:8px;flex-wrap:wrap">
       <div class="kond num" style="font-size:56px;font-weight:700;line-height:1;color:${farg}">${L.index}<span class="dim" style="font-size:24px">/10</span></div>
-      <div style="font-size:18px;font-weight:600">${ord}</div>
+      <div><div style="font-size:18px;font-weight:600">${ord}</div>${typ ? `<div style="font-size:15px;margin-top:2px">Snötyp: <b style="color:${typ.farg}">${esc(typ.typ)}</b></div>` : ""}</div>
     </div>
     ${matare(10, L.index, farg)}
-    ${L.skare ? `<p style="margin:12px 0 0;font-size:15px;color:var(--fara)"><b>Risk för skare.</b> Det har varit plusgrader och sedan kallt igen, utan ny snö efteråt.</p>` : ""}
-    ${!L.skare && L.regnPaSno ? `<p style="margin:12px 0 0;font-size:15px;color:var(--fara)"><b>Regn på snön.</b> Det har regnat senaste dygnet, så snön är blöt och tung.</p>` : !L.skare && L.blot ? `<p style="margin:12px 0 0;font-size:15px;color:var(--boj)"><b>Blöt snö.</b> Plusgrader senaste dygnet gör snön tung, även om det har kommit nysnö.</p>` : ""}
+    ${typ ? `<p style="margin:12px 0 0;font-size:15px">${esc(typ.text)}</p>` : ""}
     <dl class="faktorer">
       <dt>Nysnö</dt><dd>${tal(L.total, " cm", L.total < 10 && L.total % 1 ? 1 : 0)} senaste 3 dygnen, varav ${tal(L.n24, " cm", L.n24 < 10 && L.n24 % 1 ? 1 : 0)} senaste dygnet.</dd>
       <dt>Kyla</dt><dd>${esc(kylaText)}</dd>
@@ -2839,7 +2861,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
   const vinterTid = svManad() >= 10 || svManad() <= 5;
   if (!VINTER.includes(aktivitet) && vinterTid && arTal(snoNu) && snoNu > 0.01) {
     const cm = arTal(snoNu) ? snoNu * 100 : null;
-    const sb = cm && cm >= 2 ? snoBedomning(huvud, i0) : null;
+    const sb = cm && cm >= 2 ? (snoTyp(lossnoIndex(huvud, vinterRef)) || snoBedomning(huvud, i0)) : null;
     const rF = sb ? { låg: "var(--gran)", medel: "var(--boj)", hög: "var(--fara)" }[sb.risk] : "var(--dim)";
     h += `<div class="kort">
       <div class="kortrubrik">${ikon("berg")} Snö</div>
@@ -2850,7 +2872,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
       ${sb ? `<div style="margin-top:14px;font-size:14px">Risk för hård snö eller skare: <b style="color:${rF}">${sb.risk}</b></div>
       ${matare(3, { låg: 1, medel: 2, hög: 3 }[sb.risk], rF)}
       <p style="margin:10px 0 0;font-size:15px">${esc(sb.text)}</p>` : `<p style="margin:10px 0 0;font-size:15px">${cm === null ? "Snödjupet finns inte för den här platsen." : "Ingen snö att tala om just nu."}</p>`}
-      ${kalla("Vädermodell (Open-Meteo). Snötypen bedöms från senaste dygnens väder. Lokalt kan det skilja.")}
+      ${kalla("Vädermodell (Open-Meteo). Snötypen bedöms timme för timme från de senaste 3 dygnens väder. Lokalt kan det skilja.")}
     </div>`;
   }
 
@@ -2940,7 +2962,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
       const L0 = lossnoIndex(huvud, vinterRef);
       if (L0) {
         const li = lossnoJusterat(L0).index;
-        rader.push(`Snöindex ${li}/10: ${tal(L0.total, " cm", L0.total < 10 && L0.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen${arTal(L0.djup) ? `, ${Math.round(L0.djup * 100)} cm snödjup` : ""}${L0.skare ? ", risk för skare" : ""}`);
+        rader.push(`Snöindex ${li}/10, ${(snoTyp(L0)?.typ || "okänd snötyp").toLowerCase()}: ${tal(L0.total, " cm", L0.total < 10 && L0.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen${arTal(L0.djup) ? `, ${Math.round(L0.djup * 100)} cm snödjup` : ""}${L0.skare ? ", risk för skare" : ""}`);
       }
     }
     if (senastBasta && aktivitet !== BARA) rader.push(senastBasta);
@@ -3113,6 +3135,11 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.10", datum: "2026-12-16", andringar: [
+    "Snötyp: appen räknar ut om det är puder, lössnö, lössnö på skarebotten, packad snö, vindpackad snö, skare eller blötsnö. Den tittar på vädret timme för timme de senaste 3 dygnen fram till den dag du har valt, och säger varför.",
+    "Snötypen står i snöindex-kortet, i skotertipsen, i Jämför två dagar, i delningstexten och i snökortet för andra aktiviteter. Det är samma bedömning överallt.",
+    "Rättat: snökortet för andra aktiviteter bedömde alltid dagens snö, även när du hade valt imorgon.",
+  ] },
   { nr: "2.9", datum: "2026-12-16", andringar: [
     "Skoterbetyget följer snön bättre. Snöindexet sätter ett tak: snöindex 5 ger högst 7/10, 6 ger högst 8/10, och först 8 eller mer kan ge 10/10. Skare ger högst 4/10.",
     "Snöfall räknas inte längre som regn för skoter och skidor. En dag när det snöar mycket i kyla blir bättre, inte sämre.",
