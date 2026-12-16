@@ -459,6 +459,16 @@ const MODELLER = [
   ["ukmo_seamless", "UK Met Office"],
   ["gfs_seamless", "NOAA (USA)"],
 ];
+// Extra modeller hämtas en och en, så att en modell som inte svarar inte stoppar de andra
+const EXTRA_MODELLER = [
+  ["metno_nordic", "MET Nordic (1 km)"],
+  ["meteofrance_seamless", "Météo-France"],
+  ["gem_seamless", "Kanada (GEM)"],
+  ["jma_seamless", "Japan (JMA)"],
+  ["ecmwf_aifs025_single", "ECMWF AI"],
+];
+const SMHI_MODELL = ["smhi", "SMHI (Sverige)"];
+const YR_MODELL = ["yrdirekt", "YR direkt (yr.no)"];
 const VATTEN = ["Båttur", "Vattenskoter", "Wakeboard", "Segling", "Fiske"];
 const VINTER = ["Snöskoter", "Skidor"];
 
@@ -696,15 +706,225 @@ async function hamtaHuvud(lat, lon) {
   }
   throw fel;
 }
+const MOD_VAR = ["temperature_2m_max", "temperature_2m_min", "precipitation_sum", "wind_speed_10m_max"];
+const modUrl = (lat, lon, ids) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&wind_speed_unit=ms&forecast_days=9`
+  + `&daily=${MOD_VAR.join(",")}&models=${ids.join(",")}`;
 async function hamtaModeller(lat, lon) {
-  const forsok = [MODELLER, MODELLER.slice(0, 3)];
-  for (const lista of forsok) {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&wind_speed_unit=ms&forecast_days=9`
-      + `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&models=${lista.map(m => m[0]).join(",")}`;
-    try { return { data: await hamtaJson(url), lista }; } catch (e) { /* prova färre modeller */ }
+  const bas = (async () => {
+    for (const lista of [MODELLER, MODELLER.slice(0, 3)]) {
+      try { return { data: await hamtaJson(modUrl(lat, lon, lista.map(m => m[0]))), lista }; } catch (e) { /* prova färre modeller */ }
+    }
+    return null;
+  })();
+  const extra = EXTRA_MODELLER.map(async m => {
+    try {
+      const d = (await hamtaJson(modUrl(lat, lon, [m[0]]), 9000)).daily;
+      // Med en enda modell kan värdena komma utan modellnamnet på slutet
+      const ut = { time: d.time };
+      for (const k of MOD_VAR) ut[k] = d[`${k}_${m[0]}`] || d[k];
+      return ut.time && MOD_VAR.some(k => (ut[k] || []).some(arTal)) ? { m, d: ut } : null;
+    } catch (e) { return null; }
+  });
+  const [b, ...ex] = await Promise.all([bas, ...extra]);
+  if (!b) return null;
+  const md = b.data.daily, lista = [...b.lista];
+  if (!md?.time) return b;
+  for (const x of ex) {
+    if (!x) continue;
+    for (const k of MOD_VAR) md[`${k}_${x.m[0]}`] = md.time.map(t => { const i = x.d.time.indexOf(t); return i >= 0 ? x.d[k]?.[i] ?? null : null; });
+    lista.push(x.m);
+  }
+  return { data: b.data, lista };
+}
+// SMHI:s egen prognos (snow1g) direkt från SMHI, räknad om till dagsvärden i svensk tid.
+// Fungerar bara i Norden. Går det inte blir det null, och appen klarar sig på de andra modellerna.
+const svDatum = ms => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
+async function hamtaSmhiPrognos(lat, lon) {
+  try {
+    const d = await hamtaJson(`https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/${(+lon).toFixed(4)}/lat/${(+lat).toFixed(4)}/data.json`, 10000);
+    return smhiTillDagar(d);
+  } catch (e) { return null; }
+}
+function smhiTillDagar(d) {
+  if (!Array.isArray(d?.timeSeries)) return null;
+  const dagar = {};
+  for (const ts of d.timeSeries) {
+    const t = Date.parse(ts.time || ""), v = ts.data || {};
+    if (!t) continue;
+    const k = svDatum(t);
+    const x = dagar[k] || (dagar[k] = { t: [], vind: [], regn: [], sno: [] });
+    if (arTal(v.air_temperature)) x.t.push(v.air_temperature);
+    if (arTal(v.wind_speed)) x.vind.push(v.wind_speed);
+    const mm = v.precipitation_amount_mean;
+    if (arTal(mm) && mm >= 0) { x.regn.push(mm); if (arTal(v.precipitation_frozen_part) && v.precipitation_frozen_part >= 0) x.sno.push(mm * v.precipitation_frozen_part / 100); }
+  }
+  // En dag räknas bara om den har minst fyra värden, så att en halv dag inte ger fel högsta/lägsta
+  const time = Object.keys(dagar).filter(k => dagar[k].t.length >= 4).sort();
+  if (!time.length) return null;
+  return {
+    time,
+    temperature_2m_max: time.map(k => maxv(dagar[k].t)), temperature_2m_min: time.map(k => minv(dagar[k].t)),
+    wind_speed_10m_max: time.map(k => maxv(dagar[k].vind)), precipitation_sum: time.map(k => summa(dagar[k].regn) ?? 0),
+  };
+}
+// Lägger en källa som hämtats direkt (SMHI, YR) som en egen rad bland modellerna, på samma datum som de andra
+function laggTillKalla(modeller, kalla, modell) {
+  if (!kalla) return modeller;
+  const bas = modeller?.data?.daily?.time?.length ? modeller : { data: { daily: { time: kalla.time } }, lista: [] };
+  const md = bas.data.daily, id = modell[0];
+  for (const k of ["temperature_2m_max", "temperature_2m_min", "wind_speed_10m_max", "precipitation_sum"]) {
+    md[`${k}_${id}`] = md.time.map(t => { const i = kalla.time.indexOf(t); return i >= 0 ? kalla[k][i] : null; });
+  }
+  return { ...bas, lista: [modell, ...bas.lista.filter(m => m[0] !== id)] };
+}
+
+// YR:s egen prognos direkt från MET Norway (samma som yr.no visar), räknad om till dagsvärden i svensk tid
+async function hamtaYrDirekt(lat, lon) {
+  try {
+    const d = await hamtaJson(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${(+lat).toFixed(4)}&lon=${(+lon).toFixed(4)}`, 10000);
+    return yrTillDagar(d);
+  } catch (e) { return null; }
+}
+function yrTillDagar(d) {
+  const serie = d?.properties?.timeseries;
+  if (!Array.isArray(serie)) return null;
+  const dagar = {};
+  for (const ts of serie) {
+    const t = Date.parse(ts.time || ""), x = ts.data || {};
+    if (!t) continue;
+    const k = svDatum(t), dag = dagar[k] || (dagar[k] = { t: [], vind: [], regn: [] });
+    const det = x.instant?.details || {};
+    if (arTal(det.air_temperature)) dag.t.push(det.air_temperature);
+    if (arTal(det.wind_speed)) dag.vind.push(det.wind_speed);
+    // Timvärde när det finns, annars sextimmarsvärde (längre fram i prognosen), så att inget räknas två gånger
+    const mm = x.next_1_hours?.details?.precipitation_amount ?? x.next_6_hours?.details?.precipitation_amount;
+    if (arTal(mm)) dag.regn.push(mm);
+  }
+  const time = Object.keys(dagar).filter(k => dagar[k].t.length >= 4).sort();
+  if (!time.length) return null;
+  return {
+    time,
+    temperature_2m_max: time.map(k => maxv(dagar[k].t)), temperature_2m_min: time.map(k => minv(dagar[k].t)),
+    wind_speed_10m_max: time.map(k => maxv(dagar[k].vind)), precipitation_sum: time.map(k => summa(dagar[k].regn) ?? 0),
+  };
+}
+
+// Uppmätt snödjup från SMHI:s närmaste mätstation (mäts en gång per dygn, kl 06).
+// Stationslistan är stor, så bara aktiva stationer sparas i telefonen i två veckor.
+async function snoStationer() {
+  const sparad = lagra.get("vk-snost", null);
+  if (sparad && Array.isArray(sparad.lista) && Date.now() - sparad.tid < 14 * 864e5) return sparad.lista;
+  const d = await hamtaJson("https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/8.json", 20000);
+  const lista = (d.station || []).filter(s => s.active && arTal(s.latitude) && arTal(s.longitude)).map(s => [s.id ?? s.key, s.name, s.latitude, s.longitude]);
+  if (lista.length) lagra.set("vk-snost", { tid: Date.now(), lista });
+  return lista;
+}
+function avstandKm(la1, lo1, la2, lo2) {
+  const r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(a));
+}
+async function hamtaSnodjupObs(lat, lon) {
+  try {
+    const nara = (await snoStationer()).map(s => ({ id: s[0], namn: s[1], km: avstandKm(lat, lon, s[2], s[3]) })).filter(s => s.km <= 40).sort((a, b) => a.km - b.km).slice(0, 3);
+    for (const s of nara) {
+      try {
+        const d = await hamtaJson(`https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/8/station/${encodeURIComponent(s.id)}/period/latest-day/data.json`, 9000);
+        const v = (d.value || []).filter(x => x && x.value !== null && x.value !== "" && arTal(parseFloat(x.value))).pop();
+        if (!v) continue;
+        const tid = +v.date;
+        if (!tid || Date.now() - tid > 2 * 864e5) continue; // för gammalt värde räknas inte
+        return { namn: s.namn, km: Math.round(s.km), cm: Math.round(parseFloat(v.value) * 100), tid };
+      } catch (e) { /* prova nästa station */ }
+    }
+  } catch (e) { /* ingen stationslista */ }
+  return null;
+}
+
+// ---------- Träffsäkerhet: vilken källa stämmer bäst på platsen? ----------
+// Varje gång prognosen hämtas sparas varje källas högsta och lägsta temperatur för imorgon.
+// När dagen har varit jämförs det med vad SMHI:s närmaste station faktiskt mätte.
+// Källor som har stämt bra får mer vikt i den vägda prognosen.
+const TRF_NYCKEL = "vk-trf", TRF_MIN_DAGAR = 5, TRF_MAX_DAGAR = 60;
+const platsNyckel = p => `${(+p.latitude).toFixed(2)},${(+p.longitude).toFixed(2)}`;
+function sparaPrognosLogg(p, modeller) {
+  const md = modeller?.data?.daily;
+  if (!md?.time || !modeller.lista?.length) return;
+  const imorgon = datumStr(new Date(Date.now() + 864e5));
+  const i = md.time.indexOf(imorgon);
+  if (i < 0) return;
+  const allt = lagra.get(TRF_NYCKEL, {}) || {};
+  const plats = allt[platsNyckel(p)] || (allt[platsNyckel(p)] = { prog: {} });
+  if (!plats.prog) plats.prog = {};
+  const dag = plats.prog[imorgon] || (plats.prog[imorgon] = {});
+  for (const [id] of modeller.lista) {
+    if (dag[id]) continue; // första prognosen dagen före räknas, så att alla källor jämförs lika
+    const mx = md[`temperature_2m_max_${id}`]?.[i], mn = md[`temperature_2m_min_${id}`]?.[i];
+    if (arTal(mx) && arTal(mn)) dag[id] = [Math.round(mx * 10) / 10, Math.round(mn * 10) / 10];
+  }
+  // Rensa gamla dagar så att telefonens lagring inte växer för evigt
+  const grans = datumStr(new Date(Date.now() - TRF_MAX_DAGAR * 864e5));
+  for (const d of Object.keys(plats.prog)) if (d < grans) delete plats.prog[d];
+  lagra.set(TRF_NYCKEL, allt);
+}
+async function tempStationer() {
+  const sparad = lagra.get("vk-tempst", null);
+  if (sparad && Array.isArray(sparad.lista) && Date.now() - sparad.tid < 30 * 864e5) return sparad.lista;
+  const d = await hamtaJson("https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/20.json", 20000);
+  const lista = (d.station || []).filter(s => s.active && arTal(s.latitude) && arTal(s.longitude)).map(s => [s.id ?? s.key, s.name, s.latitude, s.longitude]);
+  if (lista.length) lagra.set("vk-tempst", { tid: Date.now(), lista });
+  return lista;
+}
+async function hamtaMatt(param, id) {
+  const d = await hamtaJson(`https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/${param}/station/${encodeURIComponent(id)}/period/latest-months/data.json`, 12000);
+  const ut = {};
+  for (const v of d.value || []) { const x = parseFloat(v.value); if (v.ref && arTal(x)) ut[String(v.ref).slice(0, 10)] = x; }
+  return ut;
+}
+// Hämtar uppmätt högsta (20) och lägsta (19) temperatur. Sparas en gång per dag och plats.
+async function hamtaFacit(p) {
+  const nyckel = "vk-facit-" + platsNyckel(p), sparad = lagra.get(nyckel, null);
+  if (sparad && sparad.dag === datumStr(new Date())) return sparad;
+  const nara = (await tempStationer()).map(s => ({ id: s[0], namn: s[1], km: avstandKm(p.latitude, p.longitude, s[2], s[3]) })).filter(s => s.km <= 30).sort((a, b) => a.km - b.km).slice(0, 2);
+  for (const st of nara) {
+    try {
+      const [max, min] = await Promise.all([hamtaMatt(20, st.id), hamtaMatt(19, st.id)]);
+      if (!Object.keys(max).length) continue;
+      const f = { dag: datumStr(new Date()), station: st.namn, km: Math.round(st.km), max, min };
+      lagra.set(nyckel, f);
+      return f;
+    } catch (e) { /* prova nästa station */ }
   }
   return null;
 }
+function traffsakerhet(p, facit) {
+  const plats = (lagra.get(TRF_NYCKEL, {}) || {})[platsNyckel(p)];
+  if (!plats?.prog || !facit) return null;
+  const st = {};
+  for (const [d, kallor] of Object.entries(plats.prog)) {
+    const mx = facit.max?.[d], mn = facit.min?.[d];
+    if (!arTal(mx) || !arTal(mn)) continue;
+    for (const [id, [pmx, pmn]] of Object.entries(kallor)) {
+      const s = st[id] || (st[id] = { n: 0, fel: 0 });
+      s.n++; s.fel += (Math.abs(pmx - mx) + Math.abs(pmn - mn)) / 2;
+    }
+  }
+  for (const s of Object.values(st)) s.mae = s.fel / s.n;
+  const dagar = Math.max(0, ...Object.values(st).map(s => s.n));
+  return { st, dagar, station: facit.station, km: facit.km };
+}
+// Vikt per källa: liten felmarginal ger stor vikt. Källor med för få kontrollerade dagar räknas inte.
+function vikter(T) {
+  if (!T || T.dagar < TRF_MIN_DAGAR) return null;
+  const w = {};
+  for (const [id, s] of Object.entries(T.st)) if (s.n >= TRF_MIN_DAGAR) w[id] = 1 / (s.mae + 0.3) ** 2;
+  return Object.keys(w).length >= 2 ? w : null;
+}
+function vagt(rader, w, falt) {
+  let sum = 0, vikt = 0;
+  for (const r of rader) { const x = r[falt]; if (w[r.id] && arTal(x)) { sum += w[r.id] * x; vikt += w[r.id]; } }
+  return vikt ? sum / vikt : null;
+}
+
 async function hamtaHav(lat, lon) {
   const forskj = [[0, 0], [0, 0.15], [0, 0.3], [0.1, 0.25], [-0.1, 0.25], [0, -0.15]];
   for (const [dla, dlo] of forskj) {
@@ -944,6 +1164,8 @@ async function hamtaPrognos({ tvinga = false } = {}) {
 
   // Varningarna gäller hela landet och hämtas för sig
   hamtaVarningar().then(() => { if (id === sokNr && nu) visa(); });
+  hamtaVma().then(() => { if (id === sokNr && nu) visa(); });
+  hamtaFacit(p).catch(() => null).then(f => { facitNu = f ? { nyckel: platsNyckel(p), ...f } : null; if (id === sokNr && nu) visa(); });
 
   // 2. Är den sparade färsk nog behövs ingen ny hämtning
   const isBehov = manad >= 11 || manad <= 4;
@@ -952,17 +1174,23 @@ async function hamtaPrognos({ tvinga = false } = {}) {
 
   // 3. Hämta ny prognos
   try {
-    const [huvud, modeller, hav, kp, kvart, isData] = await Promise.all([
+    const [huvud, modeller0, hav, kp, kvart, isData, smhiPrognos, snoObs, yrDirekt] = await Promise.all([
       hamtaHuvud(p.latitude, p.longitude),
       hamtaModeller(p.latitude, p.longitude),
       havBehov ? hamtaHav(p.latitude, p.longitude) : Promise.resolve(sparad?.hav ?? null),
       morker ? hamtaKp() : Promise.resolve(null),
       hamtaKvart(p.latitude, p.longitude).catch(() => null),
       isBehov ? hamtaIs(p.latitude, p.longitude).catch(() => null) : Promise.resolve(null),
+      hamtaSmhiPrognos(p.latitude, p.longitude),
+      isBehov ? hamtaSnodjupObs(p.latitude, p.longitude) : Promise.resolve(null),
+      hamtaYrDirekt(p.latitude, p.longitude),
     ]);
+    // SMHI först och YR direkt som tvåa, eftersom de är gjorda för Norden
+    const modeller = laggTillKalla(laggTillKalla(modeller0, yrDirekt, YR_MODELL), smhiPrognos, SMHI_MODELL);
     if (id !== sokNr) return;
-    const data = { huvud, modeller, hav, kp, kvart, isData, havHamtad: havBehov || !!sparad?.havHamtad, tid: Date.now() };
+    const data = { huvud, modeller, hav, kp, kvart, isData, snoObs, havHamtad: havBehov || !!sparad?.havHamtad, tid: Date.now() };
     cacheSpara(p, data);
+    try { sparaPrognosLogg(p, modeller); } catch (e) { /* loggen får aldrig stoppa prognosen */ }
     nu = { p, ...data, status: "ok" };
     visa();
   } catch (e) {
@@ -999,6 +1227,46 @@ function hamtaVarningar() {
     return varn;
   })();
   return varnPagar;
+}
+
+// VMA, Viktigt meddelande till allmänheten, från Sveriges Radios öppna API.
+// Visas bara när ett VMA gäller kommunen eller länet. Går det inte att hämta visas inget,
+// SMHI:s varningar är fortfarande huvudkällan.
+let vma = null, vmaPagar = null, facitNu = null;
+function hamtaVma() {
+  if (vma && Date.now() - vma.tid < 5 * 60e3) return Promise.resolve(vma);
+  if (vmaPagar) return vmaPagar;
+  vmaPagar = (async () => {
+    try {
+      const d = await hamtaJson("https://vmaapi.sr.se/api/v2/alerts", 9000);
+      vma = { lista: Array.isArray(d?.alerts) ? d.alerts : [], tid: Date.now() };
+    } catch (e) { vma = null; }
+    finally { vmaPagar = null; }
+    return vma;
+  })();
+  return vmaPagar;
+}
+function vmaForPlats(p, lista) {
+  const kommun = String(p.admin2 || "").toLowerCase().replace(/ kommun$/, "").trim(), lan = lanStam(p.admin1);
+  const ut = [];
+  for (const a of lista || []) {
+    if (a.status && a.status !== "Actual") continue;
+    if (a.msgType === "Cancel") continue;
+    for (const info of a.info || []) {
+      const traff = (info.area || []).some(ar => {
+        const txt = String(ar.areaDesc || "").toLowerCase();
+        return (kommun && txt.includes(kommun)) || (lan && txt.includes(lan));
+      });
+      if (traff) { ut.push({ rubrik: info.headline || info.event || "Viktigt meddelande till allmänheten", text: info.description || "", sent: a.sent }); break; }
+    }
+  }
+  return ut;
+}
+function vmaHtml(p) {
+  if (!vma) return "";
+  return vmaForPlats(p, vma.lista).map(v => `<div class="varning v-RED" role="alert">${ikon("varning")}<span>
+    <b>VMA: ${esc(v.rubrik)}</b>${v.text ? `${esc(v.text.slice(0, 300))}${v.text.length > 300 ? "…" : ""}<br>` : ""}
+    Lyssna på Sveriges Radio P4 och läs mer på <a href="https://www.krisinformation.se/" target="_blank" rel="noopener noreferrer">Krisinformation.se</a></span></div>`).join("");
 }
 
 function polygoner(g) {
@@ -1046,7 +1314,8 @@ function tidText(iso) {
   return `${dag} ${d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
-function varningarHtml(p) {
+function varningarHtml(p) { return vmaHtml(p) + smhiVarningarHtml(p); }
+function smhiVarningarHtml(p) {
   const smhiLank = `<a href="https://www.smhi.se/vader/prognoser-och-varningar/varningar-och-meddelanden" target="_blank" rel="noopener noreferrer">SMHI:s varningar</a>`;
   if (!varn) return `<div class="okrad dim"><span class="snurr" aria-hidden="true"></span>Kollar SMHI:s varningar…</div>`;
   if (varn.status === "fel" && !varn.lista) {
@@ -2246,7 +2515,22 @@ function lossnoIndex(huvud, ref) {
   return { index, total, n24, tMax48, vMax24, djup, skare, forLite, kommande };
 }
 
-function lossnoHtml(L0, arIdag, forsta) {
+function traffHtml(T, W) {
+  const rubrik = `<div class="kortrubrik">${ikon("termo")} Vilken källa stämmer bäst här?</div>`;
+  if (!T) return `<div class="kort">${rubrik}<p style="margin:8px 0 0;font-size:15px">Väderkoll sparar varje källas prognos och jämför med vad SMHI faktiskt mäter i närheten. ${facitNu === null ? "Ingen SMHI-station med temperatur hittades inom 3 mil än, eller så har ingen dag hunnit kontrolleras." : ""}</p></div>`;
+  if (T.dagar < TRF_MIN_DAGAR) return `<div class="kort">${rubrik}<p style="margin:8px 0 0;font-size:15px">Lär sig platsen: ${T.dagar} av ${TRF_MIN_DAGAR} dagar kontrollerade. Öppna appen en gång om dagen, så räknas källorna ihop efter ${TRF_MIN_DAGAR} dagar.</p>${kalla(`Jämförs med SMHI:s station ${T.station}, ${T.km} km bort.`)}</div>`;
+  const namn = Object.fromEntries([SMHI_MODELL, YR_MODELL, ...MODELLER, ...EXTRA_MODELLER]);
+  const lista = Object.entries(T.st).filter(([, s]) => s.n >= TRF_MIN_DAGAR).sort((a, b) => a[1].mae - b[1].mae);
+  const summaW = W ? Object.values(W).reduce((a, b) => a + b, 0) : 0;
+  const rader = lista.map(([id, s], k) => `<tr><td>${k === 0 ? "<b>" : ""}${esc(namn[id] || id)}${k === 0 ? "</b>" : ""}</td><td>±${tal(s.mae, "°", 1)}</td><td>${W?.[id] ? Math.round(100 * W[id] / summaW) + " %" : "–"}</td></tr>`).join("");
+  return `<div class="kort">${rubrik}
+    <p style="margin:8px 0 4px;font-size:15px"><b>Bäst här: ${esc(namn[lista[0][0]] || lista[0][0])}</b>, i snitt ${tal(lista[0][1].mae, "°", 1)} fel på högsta och lägsta temperatur.</p>
+    <div style="overflow-x:auto"><table class="tabell"><tr><td class="dim">Källa</td><td class="dim">Fel i snitt</td><td class="dim">Vikt</td></tr>${rader}</table></div>
+    ${kalla(`${T.dagar} dagar jämförda med vad SMHI:s station ${T.station} (${T.km} km bort) mätte. Prognosen som räknas är den från dagen före.`)}
+  </div>`;
+}
+
+function lossnoHtml(L0, arIdag, forsta, obs) {
   if (!L0) return "";
   const lk = korrektion(aktivitet, "lossno");
   const L = { ...L0, index: justera(L0.index, lk.varde) };
@@ -2272,6 +2556,7 @@ function lossnoHtml(L0, arIdag, forsta) {
       <dt>Kyla</dt><dd>${esc(kylaText)}</dd>
       <dt>Vind</dt><dd>${esc(vindText)}</dd>
       <dt>Snödjup</dt><dd>${esc(djupText)}</dd>
+      ${obs ? `<dt>Uppmätt</dt><dd>${esc(`${obs.cm} cm vid SMHI:s station ${obs.namn}, ${obs.km} km bort (mätt ${new Date(obs.tid).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} kl 06).`)}${arTal(L.djup) && Math.abs(obs.cm - L.djup * 100) >= 15 ? ` <span style="color:var(--boj)">Modellen och mätningen skiljer ${Math.round(Math.abs(obs.cm - L.djup * 100))} cm, lita mer på mätningen.</span>` : ""}</dd>` : ""}
     </dl>
     ${L.kommande >= 2 ? `<p style="margin:12px 0 0;font-size:15px"><b>${tal(L.kommande, " cm", L.kommande < 10 && L.kommande % 1 ? 1 : 0)} nysnö väntas närmaste dygnet</b>, så det kan bli bättre.</p>` : ""}
     ${lk.varde ? `<div class="larde">Justerat ${tecken(lk.varde)} efter hur du har betygsatt lössnön på ${lk.antal} turer.</div>` : ""}
@@ -2294,7 +2579,7 @@ function varnTak(traffar, franIso, tillIso) {
   return { tak: 10, text: "" };
 }
 
-function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, varnTraffar = [] }) {
+function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, morker, varnTraffar = [] }) {
   senastBasta = null; // räknas fram på nytt av timprognosen, så att inget följer med från förra platsen
   const d = huvud.daily, tider = d.time;
   const idagIso = datumStr(new Date());
@@ -2331,16 +2616,19 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
   const tips = [...(vTak.text ? [vTak.text] : []), ...new Set(bedom.flatMap(b => b.tips))].slice(0, 3);
 
   // Modellerna
-  let kallRader = "", samst = null;
+  let kallRader = "", samst = null, T = null, W = null, vagd = null;
   if (modeller) {
     const md = modeller.data.daily;
     const rader = modeller.lista.map(([id, namn]) => {
       const val = k => urval.map(i => md[`${k}_${id}`]?.[md.time.indexOf(tider[i])]);
-      return { namn, tmax: maxv(val("temperature_2m_max")), tmin: minv(val("temperature_2m_min")), vind: maxv(val("wind_speed_10m_max")), regn: summa(val("precipitation_sum")) };
+      return { id, namn, tmax: maxv(val("temperature_2m_max")), tmin: minv(val("temperature_2m_min")), vind: maxv(val("wind_speed_10m_max")), regn: summa(val("precipitation_sum")) };
     }).filter(r => arTal(r.tmax));
     if (rader.length) {
       const spann = maxv(rader.map(r => r.tmax)) - minv(rader.map(r => r.tmax));
       samst = spann <= 1.5 ? "hög" : spann <= 3.5 ? "medel" : "låg";
+      T = traffsakerhet(p, facitNu && facitNu.nyckel === platsNyckel(p) ? facitNu : null);
+      W = vikter(T);
+      if (W) vagd = { tmax: vagt(rader, W, "tmax"), tmin: vagt(rader, W, "tmin"), vind: vagt(rader, W, "vind"), regn: vagt(rader, W, "regn") };
       kallRader = rader.map(r => `<tr><td>${esc(r.namn)}</td><td>${grad(r.tmin)} / ${grad(r.tmax)}</td><td>${tal(r.vind, " m/s")}</td><td>${tal(r.regn, " mm", r.regn % 1 ? 1 : 0)}</td></tr>`).join("");
     }
   }
@@ -2355,6 +2643,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
     <div class="dim" style="font-size:15px">${esc(platsText(p))} · ${esc(period)}, ${esc(periodText)}</div>
     <div class="jattestor num">${grad(tmin)}<span class="dim" style="font-weight:500"> till </span>${grad(tmax)}</div>
     ${arTal(kmin) ? `<div class="rad dim"><span>${ikon("termo")}Känns som ${grad(kmin)} till ${grad(kmax)} med vindkylan</span></div>` : ""}
+    ${vagd && arTal(vagd.tmax) ? `<div class="rad" style="margin-top:4px"><span>${ikon("termo")}<b>Vägd efter träffsäkerhet: ${grad(vagd.tmin)} till ${grad(vagd.tmax)}</b></span></div>` : ""}
     <div class="rad" style="margin-top:6px">
       <span>${ikon("vind")}${tal(vind, " m/s")}${arTal(by) ? `, byar ${tal(by, " m/s")}` : ""} ${esc(rikt)}</span>
       <span>${ikon("droppe")}${tal(regn, " mm", regn % 1 ? 1 : 0)}${arTal(regnRisk) ? ` (${Math.round(regnRisk)} %)` : ""}</span>
@@ -2394,7 +2683,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
   const arIdag = forsta === idagIso;
   const vinterRef = arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`);
   if (VINTER.includes(aktivitet)) {
-    h += lossnoHtml(lossnoIndex(huvud, vinterRef), arIdag, forsta);
+    h += lossnoHtml(lossnoIndex(huvud, vinterRef), arIdag, forsta, snoObs);
     h += lavinHtml(huvud, vinterRef);
   }
 
@@ -2521,6 +2810,9 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, vatten, morker, v
       <div class="kort" style="padding-block:4px;overflow-x:auto"><table class="tabell">${kallRader}</table></div>
     </div>`;
   }
+
+  // Träffsäkerhet: visas för alla aktiviteter, eftersom det gäller platsen
+  if (modeller) h += traffHtml(T, W);
 
   // Text att dela
   {
@@ -2710,6 +3002,14 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.5", datum: "2026-12-16", andringar: [
+    "Fler källor: appen jämför nu upp till 13 prognoser i stället för 6. Nya är SMHI:s egen prognos direkt från SMHI, MET Nordic (YR:s 1 km-modell för Norden), Météo-France, Kanada, Japan och ECMWF:s AI-modell.",
+    "Uppmätt snödjup: för snöskoter och skidor visas snödjupet från SMHI:s närmaste mätstation (inom 4 mil) bredvid modellens snödjup. Skiljer de mycket säger appen till, och då är mätningen att lita på.",
+    "De nya modellerna hämtas var för sig. Svarar någon inte visas bara de andra, så att jämförelsen alltid fungerar.",
+    "YR direkt: YR:s egen prognos hämtas nu direkt från yr.no:s vädertjänst (MET Norway) och visas som en egen rad bland källorna.",
+    "Lär sig vilken källa som stämmer bäst: appen sparar varje källas prognos för imorgon och jämför med vad SMHI:s närmaste station mätte. Efter 5 dagar visas vilken källa som är bäst på platsen, och en vägd prognos där källor som har stämt bra räknas mer.",
+    "VMA: gäller ett Viktigt meddelande till allmänheten din kommun eller ditt län visas det överst, rött, bredvid SMHI:s varningar. Det hämtas från Sveriges Radio.",
+  ] },
   { nr: "2.4", datum: "2026-12-15", andringar: [
     "Stor felgenomgång. Rättat: appen kunde krascha vid start om sparad data i telefonen hade blivit trasig. Nu hoppas det som är trasigt över.",
     "Rättat: knappen kunde fastna på \"Hämtar prognos…\" om du bytte plats medan prognosen laddade.",

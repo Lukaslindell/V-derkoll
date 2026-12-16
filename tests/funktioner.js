@@ -8,6 +8,23 @@ const { chromium } = require("playwright"); const { rutter, rapport, BAS } = req
   await p.addInitScript(() => { try { localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); localStorage.setItem("vk-sedd-version", JSON.stringify("x")); } catch (e) {} });
   await p.goto(BAS); await p.waitForSelector("#stampel:not(:has(.snurr))", { timeout: 30000 });
   krav(await p.locator(".kort:has(.faktorer)").count() === 1, "lössnö-indexet saknas");
+  const vinter = await p.evaluate(() => { const m = svManad(); return m >= 11 || m <= 4; });
+  if (vinter) krav((await p.locator("#resultat").innerText()).includes("Testbyn"), "uppmätt snödjup från SMHI:s station visas inte");
+  // Alla källor i jämförelsen, inklusive SMHI:s egen prognos
+  krav(await p.evaluate(() => (nu?.modeller?.lista || []).map(m => m[1]).join("|")).then(t => t.includes("SMHI (Sverige)") && t.includes("MET Nordic") && t.includes("YR direkt")), "SMHI, YR direkt eller MET Nordic saknas bland källorna");
+  { const txt = await p.locator("#resultat").innerText(); krav(txt.includes("Testlarm Örnsköldsvik"), "VMA för kommunen visas inte"); krav(!txt.includes("Ska inte synas"), "VMA för en annan plats visas"); }
+  // Träffsäkerhet: med sparad historik ska SMHI vara bäst och en vägd prognos visas
+  {
+    const p2 = await ctx.newPage();
+    await p2.addInitScript(logg => { localStorage.setItem("vk-akt", JSON.stringify("Båttur")); localStorage.setItem("vk-sedd-version", JSON.stringify("x")); localStorage.setItem("vk-trf", JSON.stringify(logg)); }, require("./mock.js").trfLogg());
+    await p2.goto(BAS); await p2.waitForSelector("#stampel:not(:has(.snurr))", { timeout: 30000 }); await p2.waitForTimeout(800);
+    const t2 = await p2.locator("#resultat").innerText();
+    krav(t2.includes("Bäst här: SMHI"), "träffsäkerheten visar inte SMHI som bäst");
+    krav(t2.includes("Vägd efter träffsäkerhet"), "den vägda prognosen visas inte");
+    const sparad = await p2.evaluate(() => JSON.parse(localStorage.getItem("vk-trf")));
+    krav(Object.values(sparad["63.17,18.57"].prog).length > 7, "prognosen för imorgon sparades inte i loggen");
+    await p2.close();
+  }
   // Vädret där jag står
   await ctx.grantPermissions(["geolocation"]); await ctx.setGeolocation({ latitude: 63.2512, longitude: 18.7123 });
   await p.click("#har-jag-star"); await p.waitForFunction(() => document.getElementById("plats").value === "Där jag står" && document.querySelector("#stampel:not(:has(.snurr))"), null, { timeout: 15000 }).catch(() => problem.push("vädret där jag står hämtades inte"));

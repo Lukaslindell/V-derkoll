@@ -62,3 +62,31 @@ exports.is = () => {
   const ds = dagar(60, 61);
   return { daily: { time: ds, temperature_2m_mean: ds.map((_, i) => (i < 20 ? 1 : -8)), temperature_2m_max: ds.map((_, i) => (i === 57 ? 1.5 : i < 20 ? 3 : -4)), rain_sum: ds.map(() => 0) } };
 };
+
+// SMHI:s prognos (snow1g): timvärden i UTC de närmaste 3 dygnen
+exports.smhiPrognos = () => {
+  const b = Math.floor(nuMs() / 3600e3) * 3600e3, timeSeries = [];
+  for (let k = 1; k <= 72; k++) timeSeries.push({ time: new Date(b + k * 3600e3).toISOString().slice(0, 19) + "Z", data: { air_temperature: -7 + (k % 5), wind_speed: 3, precipitation_amount_mean: 0.1, precipitation_frozen_part: 100 } });
+  return { timeSeries };
+};
+// SMHI:s snödjupsmätningar: stationslista och senaste dygnets värde
+exports.snoObs = (url) => /parameter\/(19|20)\/station\//.test(url)
+  ? { value: dagar(10, 10).map(d => ({ ref: d, value: url.includes("/parameter/20/") ? "-4.0" : "-12.0", quality: "G" })) }
+  : url.includes("/station/")
+  ? { value: [{ date: nuMs() - 3 * 3600e3, value: "0.62", quality: "G" }] }
+  : { station: [{ id: 137220, name: "Testbyn", latitude: 63.25, longitude: 18.5, active: true }, { id: 1, name: "Långtbort", latitude: 59, longitude: 15, active: true }] };
+
+// YR direkt (MET Norway locationforecast): timvärden de närmaste 3 dygnen
+exports.yrDirekt = () => {
+  const b = Math.floor(nuMs() / 3600e3) * 3600e3, timeseries = [];
+  for (let k = 0; k < 72; k++) timeseries.push({ time: new Date(b + k * 3600e3).toISOString().slice(0, 19) + "Z", data: { instant: { details: { air_temperature: -8 + (k % 4), wind_speed: 2.5 } }, next_1_hours: { details: { precipitation_amount: 0.1 } } } });
+  return { properties: { timeseries } };
+};
+// VMA från Sveriges Radio: ett test-VMA för Örnsköldsvik och ett för Skåne
+exports.vma = () => ({ alerts: [
+  { status: "Actual", msgType: "Alert", sent: new Date(nuMs()).toISOString(), info: [{ headline: "Testlarm Örnsköldsvik", description: "Gå inomhus och stäng fönster.", area: [{ areaDesc: "Örnsköldsviks kommun (Västernorrlands län)" }] }] },
+  { status: "Actual", msgType: "Alert", info: [{ headline: "Ska inte synas", area: [{ areaDesc: "Malmö kommun (Skåne län)" }] }] },
+] });
+
+// Sparade prognoser för de senaste dagarna: SMHI har prickat rätt, NOAA har missat med 3 grader
+exports.trfLogg = () => { const prog = {}; for (const d of dagar(8, 7)) prog[d] = { smhi: [-4.2, -12.1], gfs_seamless: [-1, -15], metno_seamless: [-5, -11] }; return { "63.17,18.57": { prog } }; };
