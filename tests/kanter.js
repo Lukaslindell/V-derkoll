@@ -330,9 +330,9 @@ async function lossnoIBetyget() {
       skidor: betygDag("Skidor", { ...bas, lossno: L(2) }).betyg, skidorUtan: betygDag("Skidor", bas).betyg,
       djup: [0.05, 0.15, 0.3, 0.5, 0.8].map(sno => betygDag("Snöskoter", { ...bas, sno }).betyg) };
   });
-  krav(r.dalig === r.utan - 3 && r.daligTips.includes("Snöindex 3/10: dålig lössnö"), `dålig lössnö drar inte ner skoterbetyget rätt (${JSON.stringify(r)})`);
-  krav(r.bra === r.braUtan + 1, `bra puder lyfter inte skoterbetyget (${r.bra} mot ${r.braUtan})`);
-  krav(r.skare === r.utan - 3, "skare drar inte ner skoterbetyget");
+  krav(r.dalig === 5 && r.daligTips.includes("Snöindex 3/10: dålig lössnö"), `snöindex 3 ska ge högst 5/10 (${JSON.stringify(r)})`);
+  krav(r.bra === r.braUtan, `bra puder ska inte sänka betyget (${r.bra} mot ${r.braUtan})`);
+  krav(r.skare === 4, `skare ska ge högst 4/10, gav ${r.skare}`);
   krav(r.lite === r.liteUtan, "för lite snö dras av två gånger");
   krav(r.skidor === r.skidorUtan, "lössnön påverkar betyget för skidor");
   // Perfekt väder men olika snödjup: 5 cm ingen skoterdag, 15 cm bara leder, 30 cm leder och myrar, 50 cm skogen, 80 cm allt
@@ -409,11 +409,48 @@ async function vattenEfterArstid() {
   await ctx.close();
 }
 
+async function rimligaBetyg() {
+  // Typiska skoterdagar och vilket snöindex och betyg som är rimligt för någon som kör mest i lössnö.
+  // Varje dag får ett intervall [min, max]. Hamnar appen utanför har något i formlerna ändrats åt fel håll.
+  const S = [
+    ["pudderdag", [0, 0, 20], -8, 2, 5, 0.7, 0, -6, -12, null, [9, 10], [9, 10]],
+    ["lite nysnö", [0, 0, 5], -6, 3, 6, 0.6, 0, -5, -10, null, [5, 7], [7, 9]],
+    ["gammal snö i kyla", [0, 0, 0], -10, 2, 5, 0.7, 0, -8, -14, null, [4, 6], [6, 8]],
+    ["snöar hela dagen", [0, 0, 10], -5, 4, 8, 0.8, 12, -4, -7, null, [6, 8], [8, 10]],
+    ["blåsigt", [0, 0, 8], -10, 13, 20, 0.6, 0, -8, -12, null, [3, 5], [3, 5]],
+    ["töväder med regn", [0, 0, 0], 3, 4, 8, 0.7, 4, 3, 0, "tö", [1, 2], [1, 3]],
+    ["skare", [0, 0, 0], -8, 3, 6, 0.6, 0, -6, -12, "skare", [1, 3], [3, 4]],
+    ["sträng kyla", [0, 0, 0], -22, 1, 3, 0.7, 0, -22, -28, null, [4, 6], [4, 6]],
+    ["tunt snötäcke 30 cm", [0, 0, 10], -6, 2, 5, 0.3, 0, -5, -9, null, [4, 6], [5, 6]],
+    ["blötsnö kring 0°", [0, 0, 10], 0.3, 3, 6, 0.7, 0, 0.3, -2, null, [2, 3], [4, 5]],
+  ];
+  const { ctx, p, fel } = await sida({ forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  const ut = await p.evaluate(S => S.map(([namn, ny, t, v, by, djup, regn, tmax, tmin, typ]) => {
+    const n = 96, ref = 90, H = { time: [], snowfall: [], temperature_2m: [], wind_speed_10m: [], snow_depth: [], precipitation: [] };
+    for (let i = 0; i < n; i++) {
+      const alder = ref - i, dygn = alder > 48 ? 0 : alder > 24 ? 1 : 2;
+      H.time.push(`t${i}`); H.snowfall.push(alder > 0 && alder <= 72 ? ny[dygn] / 24 : 0);
+      H.temperature_2m.push(typ === "skare" && alder > 40 && alder < 60 ? 2 : typ === "tö" ? 3 : t);
+      H.wind_speed_10m.push(v); H.snow_depth.push(djup); H.precipitation.push(typ === "tö" && alder <= 24 ? regn / 24 : 0);
+    }
+    const L = lossnoIndex({ hourly: H }, ref);
+    return [L ? L.index : null, betygDag("Snöskoter", { tmax, tmin, vind: v, by, regn, kod: regn > 0 ? 71 : 2, sno: djup, snofall: typ ? 0 : regn, lossno: L, iso: "2027-01-15" }).betyg];
+  }), S.map(x => x.slice(0, 10)));
+  S.forEach(([namn, , , , , , , , , , [smin, smax], [bmin, bmax]], k) => {
+    const [sno, betyg] = ut[k];
+    krav(sno >= smin && sno <= smax, `${namn}: snöindex ${sno}, rimligt är ${smin}–${smax}`);
+    krav(betyg >= bmin && betyg <= bmax, `${namn}: skoterbetyg ${betyg}, rimligt är ${bmin}–${bmax}`);
+  });
+  if (fel.length) problem.push("rimliga betyg: JS-fel " + fel.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }

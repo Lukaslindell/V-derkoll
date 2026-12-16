@@ -976,7 +976,11 @@ function snoBedomning(d, i0) {
 function betygDag(akt, dag) {
   const { tmax, tmin, vind, by, regn, kod, sno, vag } = dag;
   let p = 10, tak = 10, snoExtra = 0; const tips = [];
-  if (arTal(regn)) { if (regn > 8) p -= 4; else if (regn > 2) p -= 2; else if (regn > 0.4) p -= 1; }
+  // För skoter och skidor är nederbörd i kyla snö, och det är bra. Bara regn och slask ger avdrag.
+  const vinterAkt = akt === "Snöskoter" || akt === "Skidor";
+  const somSno = vinterAkt && !(arTal(tmax) && tmax > 0.5);
+  if (arTal(regn) && !somSno) { if (regn > 8) p -= 4; else if (regn > 2) p -= 2; else if (regn > 0.4) p -= 1; }
+  if (arTal(regn) && somSno && regn > 10) { p -= 1; tips.push("Kraftigt snöfall, sämre sikt."); }
   if (kod >= 95) { p -= 6; tips.push("Risk för åska. Håll dig nära land och skydd."); }
   if (arTal(by) && by >= 18) { p -= 3; tips.push(`Kraftiga byar, upp till ${Math.round(by)} m/s.`); }
   const v = vind ?? 0;
@@ -1006,21 +1010,34 @@ function betygDag(akt, dag) {
         else if (cm < 40) { tak = 6; tips.push(`${cm} cm snö: leder och myrar går bra, men i skogen sticker stenar och stubbar upp.`); }
         else if (cm < 60) { tak = 8; tips.push(`${cm} cm snö: skogen går att köra, men akta block, stubbar och diken.`); }
       }
-      if (arTal(tmax) && tmax > 1) { p -= 2; tips.push("Plusgrader, risk för blöt snö och svag is."); }
-      if (arTal(tmin) && tmin < -20) { p -= 2; tips.push("Riktigt kallt, skydda ansiktet mot köldskador."); }
-      if (v > 10) { p -= 2; tips.push("Blåsigt på kalfjället, sämre sikt i snödrev."); }
+      // Töväder: blöt och tung snö, och isen blir svag
+      if (arTal(tmax) && tmax > 2) { p -= 5; tips.push("Töväder. Snön blir tung och blöt, och isen på sjöar och myrar blir svag."); }
+      else if (arTal(tmax) && tmax > 0.5) { p -= 2; tips.push("Plusgrader, risk för blöt snö och svag is."); }
+      // Sträng kyla: köldskador, och skotern och du orkar mindre
+      if (arTal(tmin) && tmin < -25) { p -= 3; tips.push(`Sträng kyla, ner till ${Math.round(tmin)}°. Risk för köldskador i ansiktet, och skotern kan krångla.`); }
+      else if (arTal(tmin) && tmin < -20) { p -= 1; tips.push("Riktigt kallt, skydda ansiktet mot köldskador."); }
+      if (arTal(tmax) && tmax < -20) p -= 2;
+      // Vind: snödrev och dålig sikt på öppna ytor
+      if (v > 12) { p -= 3; tips.push("Hård vind, snödrev och dålig sikt på myrar och kalfjäll."); }
+      else if (v > 10) { p -= 2; tips.push("Blåsigt på kalfjället, sämre sikt i snödrev."); }
+      else if (v > 7) p -= 1;
       {
-        // Lössnön avgör en dag i terrängen. För lite snö är redan avdraget ovan, så då dras inget mer.
+        // Snöindexet sätter ett tak: en dag kan aldrig bli mycket bättre än snön.
+        // Snöindex 1 ger högst 3/10, 5 ger högst 7/10, 8 eller mer ger fullt betyg. Skare ger högst 4/10.
+        // För lite snö har redan ett eget tak ovan, så då gäller det.
         const p0 = p;
         const L = lossnoJusterat(dag.lossno, "Snöskoter");
         if (L && !L.forLite) {
-          if (L.skare) { p -= 3; tips.unshift(`Snöindex ${L.index}/10: risk för skare. Bättre för leder än för terrängen.`); }
-          else if (L.index <= 2) { p -= 4; tips.unshift(`Snöindex ${L.index}/10: dålig lössnö. Bättre för leder än för terrängen.`); }
-          else if (L.index <= 3) { p -= 3; tips.unshift(`Snöindex ${L.index}/10: dålig lössnö. Bättre för leder än för terrängen.`); }
-          else if (L.index <= 5) { p -= 1; tips.unshift(`Snöindex ${L.index}/10: snön är bara okej.`); }
-          else if (L.index >= 8) { p += 1; tips.unshift(`Snöindex ${L.index}/10: riktigt bra puder.`); }
+          const snoTak = L.skare ? 4 : Math.min(10, L.index + 2);
+          tak = Math.min(tak, snoTak);
+          if (L.skare) tips.unshift(`Snöindex ${L.index}/10: risk för skare. Bättre för leder än för terrängen.`);
+          else if (L.index <= 3) tips.unshift(`Snöindex ${L.index}/10: dålig lössnö. Bättre för leder än för terrängen.`);
+          else if (L.index <= 5) tips.unshift(`Snöindex ${L.index}/10: snön är bara okej.`);
+          else if (L.index >= 8) tips.unshift(`Snöindex ${L.index}/10: riktigt bra puder.`);
         }
-        snoExtra = p - p0; // samma avdrag används timme för timme
+        // Snöar det mycket under dagen i kyla blir lössnön bättre för varje timme
+        if (somSno && arTal(dag.snofall) && dag.snofall >= 5) { p += 1; tips.push(`Det snöar ca ${Math.round(dag.snofall)} cm under dagen, lössnön blir bättre.`); }
+        snoExtra = p - p0; // samma tillägg används timme för timme
       }
       break;
     case "Skidor":
@@ -2570,9 +2587,12 @@ function lossnoIndex(huvud, ref) {
   const total = n24 + n48 + n72, vagd = n24 + 0.7 * n48 + 0.4 * n72;
   const temp = H.temperature_2m || [];
   const tMax48 = maxv(temp.slice(Math.max(0, ref - 48), ref + 1));
+  const tMax24 = maxv(temp.slice(Math.max(0, ref - 24), ref + 1));
   const vMax24 = maxv((H.wind_speed_10m || []).slice(Math.max(0, ref - 24), ref + 1));
   const djup = H.snow_depth?.[ref];
-  const pNy = Math.min(5, vagd / 4);
+  // Nysnö som faller i kyla är lätt, nysnö kring nollan är tung. Därför räknas nysnön mindre ju varmare det var.
+  const kvalitet = !arTal(tMax48) ? 0.8 : tMax48 <= -2 ? 1 : tMax48 <= 0 ? 0.7 : tMax48 <= 1 ? 0.4 : 0.2;
+  const pNy = Math.min(5, vagd / 4) * kvalitet;
   const pKyla = !arTal(tMax48) ? 0.75 : tMax48 <= -6 ? 1.5 : tMax48 <= -2 ? 1 : tMax48 <= 0 ? 0.5 : 0;
   const pVind = !arTal(vMax24) ? 0.75 : vMax24 <= 4 ? 1.5 : vMax24 <= 7 ? 1 : vMax24 <= 10 ? 0.5 : 0;
   const pDjup = !arTal(djup) ? 0.5 : djup >= 0.6 ? 1 : djup >= 0.4 ? 0.5 : 0;
@@ -2585,10 +2605,18 @@ function lossnoIndex(huvud, ref) {
     const snoEfter = summa(H.snowfall.slice(sistaTo, ref)) ?? 0;
     if (snoEfter < 3 && (temp[ref] ?? 0) < 0) { skare = true; index = Math.min(index, 3); }
   }
+  // Blöt snö: plusgrader senaste dygnet gör snön tung, och regn på snön gör den blöt
+  const regn24 = summa((H.precipitation || []).slice(Math.max(0, ref - 24), ref + 1).map((x, k) => (temp[Math.max(0, ref - 24) + k] ?? -5) > 0.5 ? x : 0)) ?? 0;
+  const blot = arTal(tMax24) && tMax24 > 0;
+  if (regn24 >= 1) index = Math.min(index, 2);
+  else if (blot) index = Math.min(index, 3);
+  // Hård vind packar snön och blåser bort lössnön på öppna ytor
+  if (arTal(vMax24) && vMax24 > 12) index = Math.min(index, 4);
   const forLite = arTal(djup) && djup < 0.25; // under 25 cm går det bara att köra på packade leder
   if (forLite) index = Math.min(index, 2);
+  else if (arTal(djup) && djup < 0.4) index = Math.min(index, 6); // tunt: lössnön bottnar
   const kommande = summa(H.snowfall.slice(ref, ref + 24)) ?? 0;
-  return { index, total, n24, tMax48, vMax24, djup, skare, forLite, kommande };
+  return { index, total, n24, tMax48, vMax24, djup, skare, forLite, kommande, blot, regnPaSno: regn24 >= 1 };
 }
 
 function traffHtml(T, W) {
@@ -2634,6 +2662,7 @@ function lossnoHtml(L0, arIdag, forsta, obs) {
     </div>
     ${matare(10, L.index, farg)}
     ${L.skare ? `<p style="margin:12px 0 0;font-size:15px;color:var(--fara)"><b>Risk för skare.</b> Det har varit plusgrader och sedan kallt igen, utan ny snö efteråt.</p>` : ""}
+    ${!L.skare && L.regnPaSno ? `<p style="margin:12px 0 0;font-size:15px;color:var(--fara)"><b>Regn på snön.</b> Det har regnat senaste dygnet, så snön är blöt och tung.</p>` : !L.skare && L.blot ? `<p style="margin:12px 0 0;font-size:15px;color:var(--boj)"><b>Blöt snö.</b> Plusgrader senaste dygnet gör snön tung, även om det har kommit nysnö.</p>` : ""}
     <dl class="faktorer">
       <dt>Nysnö</dt><dd>${tal(L.total, " cm", L.total < 10 && L.total % 1 ? 1 : 0)} senaste 3 dygnen, varav ${tal(L.n24, " cm", L.n24 < 10 && L.n24 % 1 ? 1 : 0)} senaste dygnet.</dd>
       <dt>Kyla</dt><dd>${esc(kylaText)}</dd>
@@ -3084,6 +3113,13 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.9", datum: "2026-12-16", andringar: [
+    "Skoterbetyget följer snön bättre. Snöindexet sätter ett tak: snöindex 5 ger högst 7/10, 6 ger högst 8/10, och först 8 eller mer kan ge 10/10. Skare ger högst 4/10.",
+    "Snöfall räknas inte längre som regn för skoter och skidor. En dag när det snöar mycket i kyla blir bättre, inte sämre.",
+    "Töväder över +2° drar av 5 poäng, sträng kyla under -25° drar av 3, och hård vind över 12 m/s drar av 3.",
+    "Snöindexet: nysnö kring nollan räknas som tung snö, plusgrader senaste dygnet ger högst 3/10, regn på snön högst 2/10, hård vind högst 4/10 och 25–40 cm snödjup högst 6/10. Kortet säger till när snön är blöt.",
+    "Nytt test med tio typiska skoterdagar, från pudderdag till töväder, som kontrollerar att betygen håller sig rimliga.",
+  ] },
   { nr: "2.8", datum: "2026-12-16", andringar: [
     "Rättat: båttur och segling kunde få 5–8/10 mitt i vintern. Nu avgör vattnets temperatur: under 5° blir det högst 2/10, under 8° högst 4/10 och under 12° högst 7/10. För wakeboard och vattenskoter krävs 10°, 14° och 17°. Saknas mätningen räknas vattnet som kallt november–april.",
     "Rättat: timprognosen kunde visa bra timmar på en dag med för lite snö eller iskallt vatten. Nu följer varje timme samma tak och samma snöindex som dagens betyg.",
