@@ -449,11 +449,32 @@ async function rimligaBetyg() {
   await ctx.close();
 }
 
+async function framover() {
+  // Framöver-kortet: finns för alla aktiviteter, har en rad per dag, sammanfattningen stämmer med staplarna
+  const { ctx, p, fel } = await sida({ bredd: 320, forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  for (const akt of ["Bara vädret", "Snöskoter", "Båttur"]) {
+    await p.click(`[data-a="${akt}"]`); await klar(p); await p.waitForTimeout(150);
+    const k = p.locator(".kort:has(.fram-rad)");
+    krav(await k.count() === 1, `${akt}: Framöver-kortet saknas`);
+    const r = await k.evaluate(e => ({ rader: e.querySelectorAll(".fram-rad").length, text: e.innerText.replace(/\s+/g, " "), typer: e.querySelectorAll(".fram-typ").length,
+      bredd: e.scrollWidth > e.clientWidth + 1 }));
+    krav(r.rader >= 7, `${akt}: Framöver har bara ${r.rader} dagar`);
+    krav(/Regn lör|Regn [a-zåäö]+ \(ca 3,5 mm\)/i.test(r.text) || r.text.includes("3,5 mm"), `${akt}: regnet syns inte i Framöver`);
+    krav(/Snö .+ cm\)/.test(r.text), `${akt}: snön saknas i sammanfattningen`);
+    krav(!/NaN|undefined|Infinity/.test(r.text), `${akt}: konstiga värden i Framöver`);
+    krav(!r.bredd, `${akt}: Framöver går utanför på smal skärm`);
+    krav(akt === "Snöskoter" ? r.typer === r.rader : r.typer === 0, `${akt}: snötyp per dag visas fel (${r.typer} av ${r.rader})`);
+  }
+  if (fel.length) problem.push("framöver: JS-fel " + fel.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg], ["framöver", framover]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }

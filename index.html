@@ -115,6 +115,21 @@ button { font: inherit; color: inherit; }
 .pack span { font-size: 13px; padding: 5px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--morkt-fg) 30%, transparent); }
 
 .vecka { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.fram-sum { margin: 8px 0 0; padding-left: 20px; font-size: 15px; }
+.fram-sum li { margin: 3px 0; }
+.fram-rad { display: grid; grid-template-columns: 62px 28px minmax(0, 1fr) 70px; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--linje); }
+.fram-rad:first-of-type { border-top: 0; }
+.fram-dag { font-size: 15px; font-weight: 600; line-height: 1.15; }
+.fram-dag span { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
+.fram-staplar { display: grid; gap: 3px; }
+.fram-stapel { display: grid; grid-template-columns: 16px minmax(0, 1fr) 58px; gap: 6px; align-items: center; font-size: 13px; }
+.fram-stapel .spar { height: 8px; border-radius: 4px; background: var(--linje); overflow: hidden; }
+.fram-stapel .spar i { display: block; height: 100%; border-radius: 4px; }
+.fram-stapel svg.ik { width: 16px; height: 16px; color: var(--dim); }
+.fram-stapel b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fram-temp { text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; }
+.fram-temp span { display: block; font-size: 12px; color: var(--dim); }
+.fram-typ { display: inline-block; margin-top: 3px; font-size: 12px; font-weight: 600; }
 .dag { min-width: 84px; background: var(--kort); border: 1px solid var(--linje); border-radius: 10px; padding: 10px 8px; text-align: center; }
 .dag.bast { border: 2px solid var(--boj-ljus); }
 .betyg { margin-top: 6px; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 2px 0; }
@@ -551,6 +566,7 @@ async function medForsok(fn, ggr = 2) {
 
 // ---------- Ikoner ----------
 const IK = {
+  kalender: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   blandat: '<path d="M12 2v2M4.9 4.9l1.4 1.4M2 12h2M19.1 4.9l-1.4 1.4"/><path d="M15.9 9.6A4 4 0 0 0 8.1 11"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6z"/>',
   moln: '<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/>',
@@ -682,7 +698,7 @@ async function hamtaKvart(lat, lon) {
   return null;
 }
 // Fyller i värden som saknas med tomma värden, så att resten av appen alltid hittar dem
-const DAG_ALLA = [...DAG_VAR.split(","), "precipitation_probability_max", "uv_index_max"];
+const DAG_ALLA = [...DAG_VAR.split(","), "precipitation_probability_max", "uv_index_max", "rain_sum", "sunshine_duration", "daylight_duration"];
 const TIM_ALLA = ["snow_depth", "cloud_cover", "cape", ...TIM_VAR.split(",")];
 function fyllData(d) {
   if (!d?.daily || !Array.isArray(d.daily.time)) throw new Error("ingen dagsdata");
@@ -694,7 +710,7 @@ function fyllData(d) {
 async function hamtaHuvud(lat, lon) {
   const bas = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=7&forecast_days=9`;
   const varianter = [
-    bas + `&daily=${DAG_VAR},precipitation_probability_max,uv_index_max&hourly=snow_depth,cloud_cover,cape,${TIM_VAR}&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,weather_code`,
+    bas + `&daily=${DAG_VAR},precipitation_probability_max,uv_index_max,rain_sum,sunshine_duration,daylight_duration&hourly=snow_depth,cloud_cover,cape,${TIM_VAR}&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,weather_code`,
     bas + `&daily=${DAG_VAR}&hourly=snow_depth,cloud_cover,cape,${TIM_VAR}`,
     bas + `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,weather_code&hourly=cloud_cover`,
   ];
@@ -2640,6 +2656,79 @@ function traffHtml(T, W) {
 
 // Vilken sorts snö det troligen är, räknat på vädret timme för timme de senaste 3 dygnen fram till den valda tiden.
 // Ordningen spelar roll: det som påverkar snön mest just nu vinner.
+// ---------- Framöver ----------
+function framoverHtml(huvud, i0) {
+  const d = huvud.daily, tider = d.time;
+  const dagar = Array.from({ length: 9 }, (_, k) => i0 + k).filter(i => i < tider.length);
+  if (dagar.length < 2) return "";
+  const vinterAkt = VINTER.includes(aktivitet);
+  const namn = (i, k) => k === 0 ? "Idag" : k === 1 ? "Imorgon" : etikett(tider[i]).split(" ")[0];
+  const kort = (i, k) => k === 0 ? "idag" : k === 1 ? "imorgon" : etikett(tider[i]).split(" ")[0].toLowerCase();
+  const rader = dagar.map((i, k) => {
+    const sno = d.snowfall_sum?.[i], tot = d.precipitation_sum?.[i];
+    // Regn: rain_sum om det finns, annars det som inte föll som snö (1 cm snö är ungefär 1 mm vatten)
+    let regn = d.rain_sum?.[i];
+    if (!arTal(regn) && arTal(tot)) regn = Math.max(0, tot - (arTal(sno) ? sno / 1.0 : 0)) * ((d.temperature_2m_max?.[i] ?? -5) > 0.5 ? 1 : 0);
+    const sol = arTal(d.sunshine_duration?.[i]) ? d.sunshine_duration[i] / 3600 : null;
+    const ljus = arTal(d.daylight_duration?.[i]) ? d.daylight_duration[i] / 3600 : null;
+    const kL = k === 0 ? huvud.hourly.time.indexOf(svTimme()) : huvud.hourly.time.indexOf(`${tider[i]}T10:00`);
+    const typ = vinterAkt && kL >= 0 ? snoTyp(lossnoIndex(huvud, kL)) : null;
+    return { i, k, sno: arTal(sno) ? sno : null, regn: arTal(regn) ? regn : null, sol, ljus, tmax: d.temperature_2m_max?.[i], tmin: d.temperature_2m_min?.[i],
+      vind: d.wind_speed_10m_max?.[i], by: d.wind_gusts_10m_max?.[i], kod: d.weather_code?.[i], typ };
+  });
+
+  // Sammanfattning: sammanhängande dagar med snö, regn, plusgrader, blåst och sol
+  const perioder = test => { const ut = []; let cur = null;
+    for (const r of rader) { if (test(r)) { if (cur && cur.at(-1).k === r.k - 1) cur.push(r); else ut.push(cur = [r]); } else cur = null; }
+    return ut; };
+  const spann = g => g.length === 1 ? kort(g[0].i, g[0].k) : `${kort(g[0].i, g[0].k)}–${kort(g.at(-1).i, g.at(-1).k)}`;
+  const n1 = x => tal(x, "", x < 10 && x % 1 ? 1 : 0);
+  const sum = [];
+  const snoP = perioder(r => r.sno >= 1);
+  if (snoP.length) sum.push(`<b>Snö</b> ${snoP.map(g => `${spann(g)} (ca ${n1(summa(g.map(r => r.sno)))} cm)`).join(", ")}.`);
+  else sum.push(`<b>Ingen snö</b> att tala om de närmaste ${rader.length} dagarna.`);
+  const regnP = perioder(r => r.regn >= 1);
+  if (regnP.length) sum.push(`<b>Regn</b> ${regnP.map(g => `${spann(g)} (ca ${n1(summa(g.map(r => r.regn)))} mm)`).join(", ")}.`);
+  const plusP = perioder(r => arTal(r.tmax) && r.tmax > 0.5);
+  if (plusP.length && (svManad() >= 11 || svManad() <= 4)) sum.push(`<b>Plusgrader</b> ${plusP.map(spann).join(", ")}, då blir snön blöt.`);
+  const blasP = perioder(r => arTal(r.vind) && r.vind >= 10);
+  if (blasP.length) sum.push(`<b>Blåsigt</b> ${blasP.map(g => `${spann(g)} (upp till ${Math.round(maxv(g.map(r => r.vind)))} m/s)`).join(", ")}.`);
+  const medSol = rader.filter(r => arTal(r.sol) && arTal(r.ljus) && r.ljus > 0);
+  if (medSol.length) {
+    const bast = medSol.reduce((a, b) => (b.sol / b.ljus > a.sol / a.ljus ? b : a));
+    if (bast.sol >= 1) sum.push(`<b>Mest sol</b> ${kort(bast.i, bast.k)}, ca ${n1(bast.sol)} h av ${n1(bast.ljus)} h dagsljus.`);
+    else sum.push(`<b>Lite sol</b>, mest mulet de närmaste dagarna.`);
+  }
+  const kall = rader.filter(r => arTal(r.tmin)).reduce((a, b) => (b.tmin < a.tmin ? b : a), rader[0]);
+  const varm = rader.filter(r => arTal(r.tmax)).reduce((a, b) => (b.tmax > a.tmax ? b : a), rader[0]);
+  if (arTal(kall?.tmin) && arTal(varm?.tmax)) sum.push(`<b>Kallast</b> ${kort(kall.i, kall.k)} (${grad(kall.tmin)}), <b>varmast</b> ${kort(varm.i, varm.k)} (${grad(varm.tmax)}).`);
+  if (vinterAkt) {
+    const H = huvud.hourly, a = H.snow_depth?.[H.time.indexOf(svTimme())], b = H.snow_depth?.[H.time.indexOf(`${tider[dagar.at(-1)]}T12:00`)];
+    if (arTal(a) && arTal(b)) { const [ca, cb] = [Math.round(a * 100), Math.round(b * 100)];
+      sum.push(Math.abs(ca - cb) < 3 ? `<b>Snödjupet</b> ligger kvar på ca ${ca} cm.` : `<b>Snödjupet</b> väntas ${cb > ca ? "öka" : "minska"} från ${ca} till ${cb} cm.`); }
+  }
+
+  // Staplar: samma skala för alla dagar, så att det syns vilken dag det kommer mest
+  const maxSno = Math.max(5, ...rader.map(r => r.sno || 0)), maxRegn = Math.max(5, ...rader.map(r => r.regn || 0));
+  const stapel = (ik, varde, max, farg, enhet, titel) => `<div class="fram-stapel" title="${titel}">${ikon(ik)}<div class="spar"><i style="width:${arTal(varde) ? Math.min(100, Math.round(varde / max * 100)) : 0}%;background:${farg}"></i></div><b>${arTal(varde) ? (varde < 0.1 ? "–" : `${n1(varde)}${enhet}`) : "–"}</b></div>`;
+  return `<div class="kort">
+    <div class="kortrubrik">${ikon("kalender")} Framöver, ${rader.length} dagar</div>
+    <div class="liten dim" style="margin-top:2px">${vinterAkt ? "Snötypen gäller kl. 10 varje dag, idag just nu." : "Snö, regn och sol för varje dag."}</div>
+    <ul class="fram-sum">${sum.map(x => `<li>${x}</li>`).join("")}</ul>
+    <div style="margin-top:10px">${rader.map(r => `<div class="fram-rad">
+      <div class="fram-dag">${namn(r.i, r.k)}<span>${esc(etikett(tider[r.i]).split(" ").slice(1).join(" "))}</span>${r.typ ? `<div class="fram-typ" style="color:${r.typ.farg}">${esc(r.typ.typ)}</div>` : ""}</div>
+      <div>${ikon(symbol(r.kod), "ik-stor")}</div>
+      <div class="fram-staplar">
+        ${stapel("sno", r.sno, maxSno, "var(--snofarg)", " cm", "Snöfall")}
+        ${stapel("regn", r.regn, maxRegn, "var(--regn)", " mm", "Regn")}
+        ${stapel("sol", r.sol, arTal(r.ljus) && r.ljus > 0 ? r.ljus : 8, "#E3B23C", " h", "Soltimmar")}
+      </div>
+      <div class="fram-temp">${grad(r.tmax)}<span>${grad(r.tmin)}</span><span style="white-space:nowrap">${tal(r.vind, " m/s")}</span></div>
+    </div>`).join("")}</div>
+    ${kalla("Vädermodell (Open-Meteo). Snö i cm, regn i mm och soltimmar för hela dagen. Längre fram är prognosen osäkrare.")}
+  </div>`;
+}
+
 function snoTyp(L) {
   if (!L) return null;
   const cm = arTal(L.djup) ? Math.round(L.djup * 100) : null;
@@ -2970,6 +3059,9 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
     delaText = rader.join("\n");
   }
 
+  // Framöver: snö, regn, sol, temperatur och vind för de kommande dagarna, med en sammanfattning i ord
+  h += framoverHtml(huvud, i0);
+
   // Veckan
   const vecka = Array.from({ length: 7 }, (_, k) => i0 + k).filter(i => i < tider.length);
   const vb = vecka.map(i => Math.min(varnTak(varnTraffar, tider[i], tider[i]).tak, justera(betygDag(aktivitet, dagData(i)).betyg, korr.varde)));
@@ -3135,6 +3227,12 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.11", datum: "2026-12-16", andringar: [
+    "Nytt kort: Framöver. De kommande 9 dagarna med snöfall i cm, regn i mm och soltimmar som staplar för varje dag, plus högsta och lägsta temperatur och vind.",
+    "Överst en sammanfattning i ord: när det snöar och hur mycket, när det regnar, plusgrader, blåsiga dagar, vilken dag det blir mest sol, kallaste och varmaste dagen, och hur snödjupet ändras.",
+    "För skoter och skidor står snötypen för varje dag, t.ex. lössnö, skare eller blötsnö.",
+    "Appen hämtar nu regn och soltimmar för sig, så att regn och snö inte blandas ihop.",
+  ] },
   { nr: "2.10", datum: "2026-12-16", andringar: [
     "Snötyp: appen räknar ut om det är puder, lössnö, lössnö på skarebotten, packad snö, vindpackad snö, skare eller blötsnö. Den tittar på vädret timme för timme de senaste 3 dygnen fram till den dag du har valt, och säger varför.",
     "Snötypen står i snöindex-kortet, i skotertipsen, i Jämför två dagar, i delningstexten och i snökortet för andra aktiviteter. Det är samma bedömning överallt.",

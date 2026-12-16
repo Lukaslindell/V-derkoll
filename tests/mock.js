@@ -23,7 +23,8 @@ exports.huvud = () => {
     })(),
     daily: { time: ds, temperature_2m_max: f(-4), temperature_2m_min: f(-12), apparent_temperature_max: f(-8), apparent_temperature_min: f(-17),
       precipitation_sum: f(0.5), wind_speed_10m_max: f(4), wind_gusts_10m_max: f(9), wind_direction_10m_dominant: f(200), weather_code: f(71),
-      snowfall_sum: f(2), precipitation_probability_max: f(30), uv_index_max: f(0.2) },
+      snowfall_sum: f(2), precipitation_probability_max: f(30), uv_index_max: f(0.2),
+      rain_sum: ds.map((_, i) => (i === 10 ? 3.5 : 0)), sunshine_duration: ds.map((_, i) => 3600 * (i % 4)), daylight_duration: ds.map(() => 4.8 * 3600) },
   };
 };
 exports.modeller = (url) => {
