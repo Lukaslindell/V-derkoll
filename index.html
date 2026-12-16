@@ -975,7 +975,7 @@ function snoBedomning(d, i0) {
 
 function betygDag(akt, dag) {
   const { tmax, tmin, vind, by, regn, kod, sno, vag } = dag;
-  let p = 10, tak = 10; const tips = [];
+  let p = 10, tak = 10, snoExtra = 0; const tips = [];
   if (arTal(regn)) { if (regn > 8) p -= 4; else if (regn > 2) p -= 2; else if (regn > 0.4) p -= 1; }
   if (kod >= 95) { p -= 6; tips.push("Risk för åska. Håll dig nära land och skydd."); }
   if (arTal(by) && by >= 18) { p -= 3; tips.push(`Kraftiga byar, upp till ${Math.round(by)} m/s.`); }
@@ -1011,6 +1011,7 @@ function betygDag(akt, dag) {
       if (v > 10) { p -= 2; tips.push("Blåsigt på kalfjället, sämre sikt i snödrev."); }
       {
         // Lössnön avgör en dag i terrängen. För lite snö är redan avdraget ovan, så då dras inget mer.
+        const p0 = p;
         const L = lossnoJusterat(dag.lossno, "Snöskoter");
         if (L && !L.forLite) {
           if (L.skare) { p -= 3; tips.unshift(`Snöindex ${L.index}/10: risk för skare. Bättre för leder än för terrängen.`); }
@@ -1019,6 +1020,7 @@ function betygDag(akt, dag) {
           else if (L.index <= 5) { p -= 1; tips.unshift(`Snöindex ${L.index}/10: snön är bara okej.`); }
           else if (L.index >= 8) { p += 1; tips.unshift(`Snöindex ${L.index}/10: riktigt bra puder.`); }
         }
+        snoExtra = p - p0; // samma avdrag används timme för timme
       }
       break;
     case "Skidor":
@@ -1037,8 +1039,26 @@ function betygDag(akt, dag) {
     if (tmax < minus) { p -= 5; tips.splice(0, tips.length, ...tips.filter(t => !/^Bra seglarvind|Lugnt vatten|Lugnt, bra/.test(t))); tips.unshift(["Segling", "Båttur"].includes(akt) ? "Minusgrader: risk för is på däck och i hamnen, och vattnet är iskallt." : "För kallt för att åka, även med torrdräkt."); }
     else if (tmax < kall) p -= 2;
   }
-  if (VATTEN.includes(akt) && arTal(tmax) && tmax < 8) tips.push("Kallt vatten, ha flytväst och varma kläder.");
-  return { betyg: Math.max(1, Math.min(tak, 10, Math.round(p))), tips };
+  // Vattnets temperatur sätter ett tak för allt där man kan hamna i vattnet. Det är vattnet, inte luften,
+  // som avgör hur farligt det är att ramla i. Saknas mätningen november–april räknas vattnet som kallt (ca 3°),
+  // eftersom havet vid Höga kusten då ligger runt 0–5°.
+  let vattenTips = false;
+  if (["Båttur", "Segling", "Vattenskoter", "Wakeboard"].includes(akt)) {
+    const m = +String(dag.iso || "").slice(5, 7) || svManad();
+    const kallSasong = m >= 11 || m <= 4;
+    const w = arTal(dag.vatten) ? dag.vatten : kallSasong ? 3 : null;
+    if (w !== null) {
+      const wTxt = arTal(dag.vatten) ? `Vattnet är ${Math.round(dag.vatten)}°` : "Vattnet är troligen under 5° den här tiden på året";
+      const surf = ["Vattenskoter", "Wakeboard"].includes(akt);
+      const steg = surf
+        ? [[10, 2, `${wTxt}. Ramlar du i utan torrdräkt får du kallvattenchock direkt, så det är farligt att åka.`], [14, 5, `${wTxt}, kallt. Ha torrdräkt eller tjock våtdräkt.`], [17, 8, `${wTxt}, ha våtdräkt.`]]
+        : [[5, 2, `${wTxt}. Ramlar du i får du kallvattenchock direkt${kallSasong ? ", och de flesta båtar ligger på land nu" : ""}. Åk bara om du måste, med flytoverall.`], [8, 4, `${wTxt}, kallvattenchock om du ramlar i. Ha flytoverall.`], [12, 7, `${wTxt}, kallt. Ha alltid flytväst på.`]];
+      const s = steg.find(([g]) => w < g);
+      if (s) { tak = Math.min(tak, s[1]); tips.unshift(s[2]); vattenTips = true; }
+    }
+  }
+  if (VATTEN.includes(akt) && !vattenTips && arTal(tmax) && tmax < 8) tips.push("Kallt vatten, ha flytväst och varma kläder.");
+  return { betyg: Math.max(1, Math.min(tak, 10, Math.round(p))), tips, tak, snoExtra };
 }
 const PACKA = {
   "Snöskoter": ["Hjälm", "Lavinsond och spade", "Varm overall", "Ispik"],
@@ -1405,12 +1425,19 @@ function betygTimme(akt, x) {
     if (x.temp < minus) p -= 5; else if (x.temp < kall) p -= 2;
   }
   if (!x.ljust && akt !== "Hundpromenad") p -= 3;
+  p += x.extra || 0; // snöindexets avdrag eller tillägg för dagen, samma som i dagens betyg
   return Math.max(1, Math.min(x.tak ?? 10, Math.round(p)));
 }
 
 const minuter = hhmm => { const [a, b] = String(hhmm).split(":").map(Number); return a * 60 + b; };
 
-function timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar }) {
+function timprognosHtml({ huvud, hav, p, forsta, arIdag, varnTraffar }) {
+  // Dagens betyg för varje dag timmarna spänner över, så att timmarna följer samma tak och snöindex
+  const dagCache = {};
+  const dagBetyg = iso => dagCache[iso] || (dagCache[iso] = (() => {
+    const i = huvud.daily.time.indexOf(iso);
+    return i >= 0 ? betygDag(aktivitet, dagDataFran(huvud, hav, i)) : { tak: 10, snoExtra: 0 };
+  })());
   const H = huvud.hourly;
   if (!(H.wind_speed_10m || []).some(arTal)) return "";
   let idx = [];
@@ -1428,7 +1455,7 @@ function timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar }) {
     const mitt = h * 60 + 30;
     const ljust = sol.typ === "midnattssol" || (sol.typ === "normal" && mitt >= minuter(sol.upp) && mitt <= minuter(sol.ned));
     const x = { tid: H.time[i], h, temp: H.temperature_2m[i], kansla: H.apparent_temperature[i], vind: H.wind_speed_10m[i], by: H.wind_gusts_10m[i],
-      sno: H.snowfall[i], regn: H.precipitation[i], kod: H.weather_code[i], ljust, tak: varnTak(varnTraffar, dag, dag).tak };
+      sno: H.snowfall[i], regn: H.precipitation[i], kod: H.weather_code[i], ljust, tak: Math.min(varnTak(varnTraffar, dag, dag).tak, dagBetyg(dag).tak), extra: dagBetyg(dag).snoExtra };
     x.betyg = betygTimme(aktivitet, x);
     return x;
   });
@@ -1619,9 +1646,15 @@ function dagDataFran(huvud, hav, i) {
   const k = kNu >= 0 ? kNu : huvud.hourly.time.indexOf(`${iso}T12:00`);
   const kL = kNu >= 0 ? kNu : huvud.hourly.time.indexOf(`${iso}T10:00`);
   const vag = hav?.daily?.time ? hav.daily.wave_height_max?.[hav.daily.time.indexOf(iso)] : undefined;
+  // Vattnets temperatur den dagen: kl 12, annars medel av dagens timmar
+  let vatten = null;
+  if (hav?.hourly?.time && Array.isArray(hav.hourly.sea_surface_temperature)) {
+    const kv = hav.hourly.time.indexOf(`${iso}T12:00`), sst = hav.hourly.sea_surface_temperature;
+    vatten = kv >= 0 && arTal(sst[kv]) ? sst[kv] : medel(hav.hourly.time.map((t, j) => t.startsWith(iso) ? sst[j] : null).filter(arTal));
+  }
   return { tmax: d.temperature_2m_max?.[i], tmin: d.temperature_2m_min?.[i], vind: d.wind_speed_10m_max?.[i], by: d.wind_gusts_10m_max?.[i],
     regn: d.precipitation_sum?.[i], kod: d.weather_code?.[i], snofall: d.snowfall_sum?.[i], sno: k >= 0 ? huvud.hourly.snow_depth?.[k] : undefined, vag,
-    lossno: kL >= 0 ? lossnoIndex(huvud, kL) : null };
+    lossno: kL >= 0 ? lossnoIndex(huvud, kL) : null, vatten: arTal(vatten) ? vatten : null, iso };
 }
 
 // Appens ojusterade betyg för en dag, så att turen kan jämföras med det
@@ -2256,16 +2289,20 @@ function ritaKarta() {
   const { pts, lista } = snoKarta.data;
   const lk = korrektion(aktivitet, "lossno");
   const celler = [];
+  const mitt = Math.floor(lista.length / 2); // rutan mitt i nätet är platsen själv
   lista.forEach((d, k) => {
-    if (!d?.hourly?.time || !(arTal(d.elevation) && d.elevation > 1)) return; // hoppa över hav
-    const H = d.hourly;
+    // Mittrutan räknas på samma prognos som snöindex-kortet, så att samma plats och tid alltid ger samma siffra
+    const egen = k === mitt && nu?.huvud?.hourly?.time;
+    if (!egen && (!d?.hourly?.time || !(arTal(d.elevation) && d.elevation > 1))) return; // hoppa över hav
+    const H = egen ? nu.huvud.hourly : d.hourly;
     const ref = kartDag.arIdag ? H.time.indexOf(svTimme()) : H.time.indexOf(`${kartDag.forsta}T10:00`);
     const L0 = lossnoIndex({ hourly: H }, ref);
     if (!L0) return;
     let v = justera(L0.index, lk.varde);
     if (L0.skare) v = Math.min(v, 3);
     if (L0.forLite) v = Math.min(v, 2);
-    celler.push({ pt: pts[k], v, L: L0, hojd: d.elevation });
+    celler.push({ pt: pts[k], v, L: L0, hojd: d?.elevation ?? nu?.huvud?.elevation });
+    if (k === mitt) snoKarta.mittVarde = v; // för kontroll: ska vara samma som snöindex-kortet
   });
   if (!celler.length) { st.innerHTML = `<p class="dim" style="margin:10px 0 0">Ingen snödata för området just nu.</p>`; box.hidden = true; return; }
   const bast = celler.reduce((a, b) => (b.v > a.v || (b.v === a.v && b.L.total > a.L.total) ? b : a));
@@ -2311,12 +2348,8 @@ function jamforDag(iso) {
   const dd = dagDataFran(U.huvud, U.hav, i);
   const betyg = Math.min(varnTak(U.varnTraffar, iso, iso).tak, justera(betygDag(aktivitet, dd).betyg, U.korrVarde));
   const sol = solTider(U.p.latitude, U.p.longitude, iso);
-  let lossno = null;
-  if (VINTER.includes(aktivitet)) {
-    const ref = iso === U.huvud.daily.time[U.i0] ? U.nuTimme : U.huvud.hourly.time.indexOf(`${iso}T10:00`);
-    const L0 = lossnoIndex(U.huvud, ref);
-    if (L0) { lossno = justera(L0.index, korrektion(aktivitet, "lossno").varde); if (L0.skare) lossno = Math.min(lossno, 3); if (L0.forLite) lossno = Math.min(lossno, 2); }
-  }
+  // Snöindex: samma beräkning som i snöindex-kortet och i betyget (just nu för idag, kl 10 för andra dagar)
+  const lossno = VINTER.includes(aktivitet) ? lossnoJusterat(dd.lossno)?.index ?? null : null;
   const varnTxt = U.varnTraffar.filter(t => t.kod !== "MESSAGE" && varnTak([t], iso, iso).tak < 10).map(t => NIVA_NAMN[t.kod])[0] || "";
   return { iso, betyg, tmax: dd.tmax, tmin: dd.tmin, kansla: d.apparent_temperature_min?.[i], vind: dd.vind, by: dd.by, regn: dd.regn, sno: dd.snofall,
     ljus: sol.typ === "normal" ? sol.langd : sol.typ === "midnattssol" ? 1440 : 0, lossno, varnTxt, kod: dd.kod };
@@ -2739,7 +2772,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
 
   // Timme för timme
   if (arIdag) h += kvartHtml(kvart);
-  h += timprognosHtml({ huvud, p, forsta, arIdag, varnTraffar });
+  h += timprognosHtml({ huvud, hav, p, forsta, arIdag, varnTraffar });
   if (aktivitet === "Segling") h += segelHtml({ huvud, forsta, arIdag, nuTimme });
   if (vatten) h += laeHtml({ huvud, forsta, arIdag, nuTimme });
 
@@ -2874,11 +2907,10 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
     rader.push(`${grad(tmin)} till ${grad(tmax)}${arTal(kmin) ? ` (känns som ${grad(kmin)})` : ""}, vind ${tal(vind, " m/s")}${rikt ? ` från ${rikt}` : ""}${arTal(by) ? `, byar ${tal(by, " m/s")}` : ""}`);
     if (arTal(regn) && regn >= 0.5) rader.push(`Nederbörd ${tal(regn, " mm", regn % 1 ? 1 : 0)}`);
     if (VINTER.includes(aktivitet)) {
-      const L0 = lossnoIndex(huvud, arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`));
+      // Samma snöindex som i kortet
+      const L0 = lossnoIndex(huvud, vinterRef);
       if (L0) {
-        let li = justera(L0.index, korrektion(aktivitet, "lossno").varde);
-        if (L0.skare) li = Math.min(li, 3);
-        if (L0.forLite) li = Math.min(li, 2);
+        const li = lossnoJusterat(L0).index;
         rader.push(`Snöindex ${li}/10: ${tal(L0.total, " cm", L0.total < 10 && L0.total % 1 ? 1 : 0)} nysnö senaste 3 dygnen${arTal(L0.djup) ? `, ${Math.round(L0.djup * 100)} cm snödjup` : ""}${L0.skare ? ", risk för skare" : ""}`);
       }
     }
@@ -3052,6 +3084,12 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.8", datum: "2026-12-16", andringar: [
+    "Rättat: båttur och segling kunde få 5–8/10 mitt i vintern. Nu avgör vattnets temperatur: under 5° blir det högst 2/10, under 8° högst 4/10 och under 12° högst 7/10. För wakeboard och vattenskoter krävs 10°, 14° och 17°. Saknas mätningen räknas vattnet som kallt november–april.",
+    "Rättat: timprognosen kunde visa bra timmar på en dag med för lite snö eller iskallt vatten. Nu följer varje timme samma tak och samma snöindex som dagens betyg.",
+    "Rättat: snöindex räknades på flera ställen med egen kod. Nu är det samma siffra i kortet, i Jämför två dagar, i delningstexten och i snökartans ruta för platsen.",
+    "Nytt test kontrollerar att betyg och snöindex är samma överallt för samma plats och tid.",
+  ] },
   { nr: "2.7", datum: "2026-12-16", andringar: [
     "Skoterbetyget följer snödjupet. Under 10 cm blir det högst 1/10, 10–25 cm räcker bara till packade leder (högst 3/10), 25–40 cm går på leder och myrar (högst 6/10), 40–60 cm går i skogen om du aktar block och diken (högst 8/10). Först från 60 cm kan det bli 10/10.",
     "Lössnö-index heter nu Snöindex. Snöindexet kräver också mer snö: under 25 cm blir det högst 2/10.",

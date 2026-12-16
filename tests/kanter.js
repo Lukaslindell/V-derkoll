@@ -348,11 +348,72 @@ async function lossnoIBetyget() {
   await ctx.close();
 }
 
+async function sammaSvar() {
+  // Samma plats och samma tid ska ge samma siffra överallt: betyget i översikten, i veckan och i Jämför två dagar,
+  // snöindex i kortet, i jämförelsen, i delningstexten och i snökartans mittruta.
+  const { ctx, p, fel } = await sida({ forinstall: s => { localStorage.setItem("vk-platser", JSON.stringify(s)); localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); }, arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  const dagar = await p.evaluate(() => { const t = nu.huvud.daily.time, i = t.indexOf(datumStr(new Date())); return [t[i], t[i + 1]]; });
+  for (const [k, period] of [[0, "Idag"], [1, "Imorgon"]]) {
+    await p.click(`[data-p="${period}"]`); await p.waitForTimeout(200);
+    const stora = await p.$$eval("#resultat .kond.num", el => el.filter(e => e.style.fontSize === "56px").map(e => +e.firstChild.textContent));
+    const [betyg, sno] = stora;
+    const vecka = await p.$$eval("#resultat div.betyg", el => el.map(e => parseInt(e.textContent)));
+    krav(vecka[k] === betyg, `${period}: betyget ${betyg}/10 men veckan säger ${vecka[k]}/10`);
+    await p.selectOption("#jf-a", dagar[k]); await p.selectOption("#jf-b", dagar[1 - k]); await p.waitForTimeout(150);
+    const jf = await p.evaluate(() => [...document.querySelectorAll(".jamfor-tab tr")].map(r => [...r.children].map(c => c.textContent.trim())));
+    const rad = namn => jf.find(r => r[0] && r[0].startsWith(namn));
+    krav(rad("Betyg för") && parseInt(rad("Betyg för")[1]) === betyg, `${period}: jämförelsen ger ${rad("Betyg för")?.[1]} men betyget är ${betyg}/10`);
+    krav(rad("Snöindex") && parseInt(rad("Snöindex")[1]) === sno, `${period}: jämförelsen ger snöindex ${rad("Snöindex")?.[1]} men kortet ${sno}/10`);
+    await p.click("[data-dela]"); const delat = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+    krav(delat.includes(`Snöskoter: ${betyg}/10`) && delat.includes(`Snöindex ${sno}/10`), `${period}: delningstexten säger något annat än appen (${delat.split("\n").slice(2, 6).join(" | ")})`);
+    if (!(await p.locator("#sno-karta.leaflet-container").count())) await p.click("[data-sno-karta]");
+    await p.waitForFunction(() => typeof snoKarta !== "undefined" && snoKarta.mittVarde !== undefined, null, { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(300);
+    const mitt = await p.evaluate(() => snoKarta.mittVarde);
+    krav(mitt === sno, `${period}: snökartans ruta för platsen säger ${mitt} men kortet ${sno}/10`);
+    // Ingen timme får vara bättre än vad dagens tak tillåter
+    const timmar = await p.$$eval("#resultat .timme .b", el => el.map(e => +e.textContent));
+    const tak = await p.evaluate(iso => { const i = nu.huvud.daily.time.indexOf(iso); return betygDag("Snöskoter", dagDataFran(nu.huvud, nu.hav, i)).tak; }, dagar[k]);
+    krav(timmar.every(x => x <= tak), `${period}: timprognosen ger ${Math.max(...timmar)} fast snödjupet bara tillåter ${tak}/10`);
+  }
+  if (fel.length) problem.push("samma svar: JS-fel " + fel.join(" | "));
+  await ctx.close();
+}
+
+async function vattenEfterArstid() {
+  // Kallt vatten ger lågt betyg för båt och vattensport, hur fint vädret än är. Varmt vatten på sommaren gör det inte.
+  const kallt = M.hav(); // 3,1 grader i fejkdatan
+  const varmt = M.hav(); varmt.hourly.sea_surface_temperature = varmt.hourly.sea_surface_temperature.map(() => 19);
+  for (const [namn, tid, hav, tak] of [["december, kallt vatten", null, kallt, { Båttur: 2, Segling: 2, Wakeboard: 2, Vattenskoter: 2 }],
+    ["juli, varmt vatten", sv("2026-07-15T08:00:00Z"), varmt, null]]) {
+    const { ctx, p, fel } = await sida({ tid, svar: { hav }, forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+    await p.goto(BAS); await klar(p);
+    for (const akt of ["Båttur", "Segling", "Wakeboard", "Vattenskoter"]) {
+      await p.click(`[data-a="${akt}"]`); await klar(p); await p.click('[data-p="Imorgon"]'); await p.waitForTimeout(200);
+      const r = await p.evaluate(a => { const t = nu.huvud.daily.time, i = t.indexOf(datumStr(new Date())) + 1; return betygDag(a, dagDataFran(nu.huvud, nu.hav, i)); }, akt);
+      const timmar = await p.$$eval("#resultat .timme .b", el => el.map(e => +e.textContent));
+      if (tak) {
+        krav(r.betyg <= tak[akt] && /Vattnet är \d+°/.test(r.tips[0] || ""), `${namn}: ${akt} får ${r.betyg}/10 (${r.tips[0] || "inget tips"})`);
+        krav(timmar.every(x => x <= tak[akt]), `${namn}: timprognosen för ${akt} ger upp till ${Math.max(...timmar)}`);
+      } else krav(r.tak === 10, `${namn}: ${akt} får tak ${r.tak} fast vattnet är 19°`);
+    }
+    if (fel.length) problem.push(`${namn}: JS-fel ` + fel.join(" | "));
+    await ctx.close();
+  }
+  // Utan mätt vattentemperatur i december räknas vattnet som kallt
+  const { ctx, p } = await sida({ forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  const r = await p.evaluate(() => betygDag("Båttur", { tmax: 3, tmin: 0, vind: 3, by: 5, regn: 0, kod: 1, iso: "2026-12-17", vatten: null }));
+  krav(r.betyg <= 2 && /troligen under 5°/.test(r.tips[0]), `båttur i december utan vattentemperatur får ${r.betyg}/10`);
+  await ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }
