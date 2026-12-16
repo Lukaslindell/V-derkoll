@@ -315,11 +315,40 @@ async function snodjupManuell() {
   await ctx.close();
 }
 
+async function lossnoIBetyget() {
+  // Skoterbetyget ska följa lössnön: dålig lössnö drar ner, riktigt bra puder lyfter, skare drar ner,
+  // och för lite snö dras inte av två gånger. Andra aktiviteter påverkas inte.
+  const { ctx, p, fel } = await sida({ forinstall: s => { localStorage.setItem("vk-platser", JSON.stringify(s)); localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); }, arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  const r = await p.evaluate(() => {
+    const bas = { tmax: -5, tmin: -10, vind: 3, by: 6, regn: 0, kod: 3, sno: 0.5 };
+    const L = (index, extra = {}) => ({ index, total: 0, n24: 0, djup: 0.5, skare: false, forLite: false, kommande: 0, ...extra });
+    const dalig = betygDag("Snöskoter", { ...bas, lossno: L(3) });
+    return { utan: betygDag("Snöskoter", bas).betyg, dalig: dalig.betyg, daligTips: dalig.tips[0] || "", bra: betygDag("Snöskoter", { ...bas, lossno: L(9), tmax: 2 }).betyg,
+      braUtan: betygDag("Snöskoter", { ...bas, tmax: 2 }).betyg, skare: betygDag("Snöskoter", { ...bas, lossno: L(6, { skare: true }) }).betyg,
+      lite: betygDag("Snöskoter", { ...bas, sno: 0.1, lossno: L(2, { forLite: true }) }).betyg, liteUtan: betygDag("Snöskoter", { ...bas, sno: 0.1 }).betyg,
+      skidor: betygDag("Skidor", { ...bas, lossno: L(2) }).betyg, skidorUtan: betygDag("Skidor", bas).betyg };
+  });
+  krav(r.dalig === r.utan - 3 && r.daligTips.includes("Dålig lössnö"), `dålig lössnö drar inte ner skoterbetyget rätt (${JSON.stringify(r)})`);
+  krav(r.bra === r.braUtan + 1, `bra puder lyfter inte skoterbetyget (${r.bra} mot ${r.braUtan})`);
+  krav(r.skare === r.utan - 3, "skare drar inte ner skoterbetyget");
+  krav(r.lite === r.liteUtan, "för lite snö dras av två gånger");
+  krav(r.skidor === r.skidorUtan, "lössnön påverkar betyget för skidor");
+  // I appen: säger lössnö-kortet dålig lössnö ska betyget för samma dag säga det också
+  for (const period of ["Idag", "Imorgon"]) {
+    await p.click(`[data-p="${period}"]`); await p.waitForTimeout(150);
+    const t = await text(p), m = t.match(/Lössnö-index[^0-9]*?(\d+)\s*\/\s*10/);
+    if (m && +m[1] <= 3 && !/för lite för att köra/.test(t)) krav(/Dålig lössnö \(|Risk för skare, lössnö/.test(t), `${period}: lössnö-kortet visar ${m[1]}/10 men betyget säger inget om det`);
+  }
+  if (fel.length) problem.push("lössnö i betyget: JS-fel " + fel.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }

@@ -1000,6 +1000,17 @@ function betygDag(akt, dag) {
       if (arTal(tmax) && tmax > 1) { p -= 2; tips.push("Plusgrader, risk för blöt snö och svag is."); }
       if (arTal(tmin) && tmin < -20) { p -= 2; tips.push("Riktigt kallt, skydda ansiktet mot köldskador."); }
       if (v > 10) { p -= 2; tips.push("Blåsigt på kalfjället, sämre sikt i snödrev."); }
+      {
+        // Lössnön avgör en dag i terrängen. För lite snö är redan avdraget ovan, så då dras inget mer.
+        const L = lossnoJusterat(dag.lossno, "Snöskoter");
+        if (L && !L.forLite) {
+          if (L.skare) { p -= 3; tips.unshift(`Risk för skare, lössnö ${L.index}/10. Bättre för leder än för terrängen.`); }
+          else if (L.index <= 2) { p -= 4; tips.unshift(`Dålig lössnö (${L.index}/10). Bättre för leder än för terrängen.`); }
+          else if (L.index <= 3) { p -= 3; tips.unshift(`Dålig lössnö (${L.index}/10). Bättre för leder än för terrängen.`); }
+          else if (L.index <= 5) { p -= 1; tips.unshift(`Lössnön är bara okej (${L.index}/10).`); }
+          else if (L.index >= 8) { p += 1; tips.unshift(`Riktigt bra puder (${L.index}/10).`); }
+        }
+      }
       break;
     case "Skidor":
       if (arTal(tmax) && tmax > 2) { p -= 2; tips.push("Mjukt och blött i backen."); }
@@ -1597,9 +1608,11 @@ function dagDataFran(huvud, hav, i) {
   const d = huvud.daily, iso = d.time[i];
   const kNu = iso === datumStr(new Date()) ? huvud.hourly.time.indexOf(svTimme()) : -1;
   const k = kNu >= 0 ? kNu : huvud.hourly.time.indexOf(`${iso}T12:00`);
+  const kL = kNu >= 0 ? kNu : huvud.hourly.time.indexOf(`${iso}T10:00`);
   const vag = hav?.daily?.time ? hav.daily.wave_height_max?.[hav.daily.time.indexOf(iso)] : undefined;
   return { tmax: d.temperature_2m_max?.[i], tmin: d.temperature_2m_min?.[i], vind: d.wind_speed_10m_max?.[i], by: d.wind_gusts_10m_max?.[i],
-    regn: d.precipitation_sum?.[i], kod: d.weather_code?.[i], snofall: d.snowfall_sum?.[i], sno: k >= 0 ? huvud.hourly.snow_depth?.[k] : undefined, vag };
+    regn: d.precipitation_sum?.[i], kod: d.weather_code?.[i], snofall: d.snowfall_sum?.[i], sno: k >= 0 ? huvud.hourly.snow_depth?.[k] : undefined, vag,
+    lossno: kL >= 0 ? lossnoIndex(huvud, kL) : null };
 }
 
 // Appens ojusterade betyg för en dag, så att turen kan jämföras med det
@@ -2551,12 +2564,19 @@ function traffHtml(T, W) {
   </div>`;
 }
 
-function lossnoHtml(L0, arIdag, forsta, obs) {
-  if (!L0) return "";
-  const lk = korrektion(aktivitet, "lossno");
-  const L = { ...L0, index: justera(L0.index, lk.varde) };
+// Lössnö-index justerat efter dina egna betyg på turerna, med tak för skare och för lite snö.
+// Samma värde används i lössnö-kortet och i skoterbetyget, så att de aldrig säger olika saker.
+function lossnoJusterat(L0, akt = aktivitet) {
+  if (!L0) return null;
+  const lk = korrektion(akt, "lossno");
+  const L = { ...L0, index: justera(L0.index, lk.varde), lk };
   if (L.skare) L.index = Math.min(L.index, 3);
   if (L.forLite) L.index = Math.min(L.index, 2);
+  return L;
+}
+function lossnoHtml(L0, arIdag, forsta, obs) {
+  if (!L0) return "";
+  const L = lossnoJusterat(L0), lk = L.lk;
   const ord = L.index >= 8 ? "Riktigt bra puder" : L.index >= 6 ? "Bra lössnö" : L.index >= 4 ? "Okej, men inget extra" : "Dålig lössnö";
   const farg = L.index >= 6 ? "var(--gran)" : L.index >= 4 ? "var(--boj)" : "var(--fara)";
   const kylaText = !arTal(L.tMax48) ? "–" : L.tMax48 <= -2 ? `Högst ${grad(L.tMax48)} senaste 2 dygnen, kylan håller snön lätt.` :
@@ -3023,6 +3043,11 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.6", datum: "2026-12-16", andringar: [
+    "Skoterbetyget räknar nu med lössnön. Dålig lössnö (3/10 eller lägre) drar av 3–4 poäng, lössnö som bara är okej drar av 1, och riktigt bra puder (8/10 eller mer) ger 1 extra. Skare drar av 3.",
+    "Tipset om lössnön står först, så att du direkt ser om dagen är bättre för leder än för terrängen.",
+    "Betyget och lössnö-kortet använder samma värde, även när appen har lärt sig av dina egna betyg på turerna.",
+  ] },
   { nr: "2.5.2", datum: "2026-12-16", andringar: [
     "Rättat: uppmätt snödjup visades nästan aldrig. Appen frågade bara SMHI:s manuella stationer om det senaste dygnet, men de flesta rapporterar bara några gånger i månaden. Nu provas först SMHI:s automatiska stationer, som mäter varje minut, och sedan manuella stationer upp till en vecka bakåt inom 5 mil.",
     "Är mätningen mer än ett dygn gammal står det hur gammal den är.",
