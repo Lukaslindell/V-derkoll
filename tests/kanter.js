@@ -488,11 +488,40 @@ async function snoOmrakning() {
   await ctx.close();
 }
 
+async function fartvindOchMane() {
+  // Kyleffekt: -10° och 70 km/h ska kännas som ca -23° (SMHI:s formel). Måne: jämförd med astronomiprogrammet ephem.
+  const { ctx, p, fel } = await sida({ forinstall: s => { localStorage.setItem("vk-platser", JSON.stringify(s)); localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); }, arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  const r = await p.evaluate(() => ({
+    kyla: kyleffekt(-10, 70), kyla2: kyleffekt(-20, 90), risk: koldRisk(-35).niva,
+    mane: [["2026-12-20T19:00:00Z", 46.6, 84.9], ["2026-12-24T01:00:00Z", 47.2, 99.9], ["2027-01-02T20:00:00Z", -47.8, 21.4], ["2027-03-10T18:00:00Z", 12.5, 5.9]]
+      .map(([t, hojd, pr]) => [t, manHojd(Date.parse(t), 63.1667, 18.5667) - hojd, manBelysning(Date.parse(t)).andel * 100 - pr]),
+  }));
+  krav(Math.abs(r.kyla + 23.4) < 0.6, `kyleffekten för -10° och 70 km/h blev ${r.kyla.toFixed(1)}, väntade ca -23`);
+  krav(r.kyla2 < -38 && r.risk === 2, `kyleffekt eller köldrisk fel (${r.kyla2.toFixed(1)}, nivå ${r.risk})`);
+  for (const [tid, dh, dp] of r.mane) krav(Math.abs(dh) < 1.5 && Math.abs(dp) < 3, `månen ${tid}: höjden fel med ${dh.toFixed(1)}° eller upplyst fel med ${dp.toFixed(1)} %`);
+  // Korten: fartvind bara för skoter, månljus på vinterhalvåret för alla
+  const har = async sel => (await p.locator(sel).count()) > 0;
+  krav(await har(".kortrubrik:has-text('Fartvind på skotern')"), "fartvindskortet saknas för snöskoter");
+  krav(await har(".kortrubrik:has-text('Månljus på kvällen')"), "månljuskortet saknas i december");
+  const txt = await text(p);
+  krav(!/NaN|undefined|Infinity/.test(txt), "konstiga värden i fartvind eller månljus");
+  await p.click('[data-a="Båttur"]'); await klar(p);
+  krav(!(await har(".kortrubrik:has-text('Fartvind på skotern')")), "fartvindskortet visas för båttur");
+  if (fel.length) problem.push("fartvind och måne: JS-fel " + fel.join(" | "));
+  await ctx.close();
+  // Sommar: inget månljuskort (ljusa nätter)
+  const s2 = await sida({ tid: sv("2026-07-15T08:00:00Z"), forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+  await s2.p.goto(BAS); await klar(s2.p);
+  krav(await s2.p.locator(".kortrubrik:has-text('Månljus på kvällen')").count() === 0, "månljuskortet visas mitt i sommaren");
+  await s2.ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg], ["framöver", framover], ["snöomräkning", snoOmrakning]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg], ["framöver", framover], ["snöomräkning", snoOmrakning], ["fartvind och måne", fartvindOchMane]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }

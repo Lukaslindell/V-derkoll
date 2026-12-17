@@ -7,7 +7,7 @@ const { chromium } = require("playwright"); const { rutter, rapport, BAS } = req
   const p = await ctx.newPage(); const fel = []; p.on("pageerror", e => fel.push(e.message));
   await p.addInitScript(() => { try { localStorage.setItem("vk-akt", JSON.stringify("Snöskoter")); localStorage.setItem("vk-sedd-version", JSON.stringify("x")); } catch (e) {} });
   await p.goto(BAS); await p.waitForSelector("#stampel:not(:has(.snurr))", { timeout: 30000 });
-  krav(await p.locator(".kort:has(.faktorer)").count() === 1, "snöindex-kortet saknas");
+  krav(await p.locator(".kort:has(.kortrubrik:has-text('Snöindex'))").count() === 1, "snöindex-kortet saknas");
   const vinter = await p.evaluate(() => { const m = svManad(); return m >= 11 || m <= 4; });
   if (vinter) krav((await p.locator("#resultat").innerText()).includes("Testbyn"), "uppmätt snödjup från SMHI:s station visas inte");
   // Alla källor i jämförelsen, inklusive SMHI:s egen prognos

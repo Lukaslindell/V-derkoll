@@ -2685,6 +2685,113 @@ function traffHtml(T, W) {
 
 // Vilken sorts snö det troligen är, räknat på vädret timme för timme de senaste 3 dygnen fram till den valda tiden.
 // Ordningen spelar roll: det som påverkar snön mest just nu vinner.
+// ---------- Fartvind på skotern ----------
+// Vindens kyleffekt enligt Osczevski och Bluestein (2005), samma formel som SMHI använder. Hastighet i km/h.
+// På skotern är vinden mot ansiktet farten plus motvinden. Formeln gäller upp till ca 126 km/h (35 m/s).
+function kyleffekt(t, kmh) {
+  if (!arTal(t) || !arTal(kmh) || kmh < 5) return t;
+  const v = Math.min(kmh, 126) ** 0.16;
+  return 13.12 + 0.6215 * t - 11.37 * v + 0.3965 * t * v;
+}
+// Risk för köldskador på bar hud, enligt Kanadas vädertjänst
+function koldRisk(te) {
+  if (!arTal(te) || te > -10) return { niva: 0, text: "Liten risk", farg: "var(--gran)" };
+  if (te > -28) return { niva: 1, text: "Täck ansiktet", farg: "var(--boj)" };
+  if (te > -40) return { niva: 2, text: "Fryser på 10–30 min", farg: "var(--fara)" };
+  if (te > -48) return { niva: 3, text: "Fryser på 5–10 min", farg: "var(--fara)" };
+  return { niva: 4, text: "Fryser på några min", farg: "var(--fara)" };
+}
+function fartvindHtml(huvud, arIdag, forsta) {
+  const H = huvud.hourly;
+  const k = arIdag ? H.time.indexOf(svTimme()) : H.time.indexOf(`${forsta}T12:00`);
+  const t = arIdag && arTal(huvud.current?.temperature_2m) ? huvud.current.temperature_2m : H.temperature_2m?.[k];
+  const vind = arIdag && arTal(huvud.current?.wind_speed_10m) ? huvud.current.wind_speed_10m : H.wind_speed_10m?.[k];
+  if (!arTal(t) || t > 5) return "";
+  const motvind = arTal(vind) ? vind * 3.6 : 0;
+  const rader = [30, 50, 70, 90].map(f => { const te = kyleffekt(t, f + motvind); return { f, te, r: koldRisk(te) }; });
+  const varst = rader.at(-1);
+  return `<div class="kort">
+    <div class="kortrubrik">${ikon("vind")} Fartvind på skotern ${arIdag ? "just nu" : etikett(forsta)}</div>
+    <p style="margin:6px 0 0;font-size:15px">Det är ${grad(t)}${arTal(vind) ? ` och blåser ${tal(vind, " m/s")}` : ""}. Så kallt känns det mot ansiktet i olika fart, med vinden emot:</p>
+    <div class="faktorer" style="margin-top:10px">${rader.map(x => `<div style="font-weight:600">${x.f} km/h</div>
+      <div style="display:flex;justify-content:space-between;gap:8px"><b class="num" style="font-size:17px">${grad(Math.round(x.te))}</b> <span style="color:${x.r.farg};font-weight:600">${esc(x.r.text)}</span></div>`).join("")}</div>
+    ${varst.r.niva >= 2 ? `<p class="liten dim" style="margin:8px 0 0">"Fryser" betyder att bar hud kan få köldskador på så kort tid.</p>` : ""}
+    ${varst.r.niva >= 2 ? `<p style="margin:12px 0 0;font-size:15px;color:var(--fara)"><b>Täck allt.</b> Balaklava, visir eller skidglasögon och halsduk, så att ingen hud syns.</p>` : ""}
+    ${kalla("Vindens kyleffekt enligt samma formel som SMHI använder. Risken för köldskador enligt Kanadas vädertjänst. Med vinden i ryggen känns det mindre kallt.")}
+  </div>`;
+}
+
+// ---------- Månljus på kvällen ----------
+// Månens höjd och hur mycket av den som är upplyst, med en förenklad beräkning (några graders noggrannhet räcker här)
+function manHojd(ms, lat, lon) {
+  const rad = Math.PI / 180, d = ms / 864e5 - 10957.5; // dagar sedan år 2000
+  const L = rad * (218.316 + 13.176396 * d), M = rad * (134.963 + 13.064993 * d), F = rad * (93.272 + 13.22935 * d);
+  const l = L + rad * 6.289 * Math.sin(M), b = rad * 5.128 * Math.sin(F), e = rad * 23.4397;
+  const dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+  const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+  const H = rad * (280.16 + 360.9856235 * d) + rad * lon - ra, phi = rad * lat;
+  return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) / rad - 0.95; // minus parallaxen
+}
+function manBelysning(ms) {
+  // Andelen upplyst måne från vinkeln mellan solen och månen sett från jorden
+  const rad = Math.PI / 180, d = ms / 864e5 - 10957.5;
+  const L = rad * (218.316 + 13.176396 * d), M = rad * (134.963 + 13.064993 * d), F = rad * (93.272 + 13.22935 * d);
+  const l = L + rad * 6.289 * Math.sin(M), b = rad * 5.128 * Math.sin(F);
+  const Ms = rad * (357.5291 + 0.98560028 * d);
+  const ls = Ms + rad * (1.9148 * Math.sin(Ms) + 0.02 * Math.sin(2 * Ms) + 0.0003 * Math.sin(3 * Ms)) + rad * 102.9372 + Math.PI;
+  const elong = Math.acos(Math.cos(b) * Math.cos(l - ls));
+  let fas = ((l - ls) / (2 * Math.PI)) % 1; if (fas < 0) fas += 1; // 0 = nymåne, 0,5 = fullmåne
+  return { andel: (1 - Math.cos(elong)) / 2, fas };
+}
+function manSvg(fas, storlek = 18) {
+  // Den upplysta delen: en halvcirkel på den ljusa sidan plus en ellips vid gränsen mot den mörka delen.
+  // Växande måne (fas under 0,5) lyser från höger, avtagande från vänster. Skära: ellipsen buktar mot ljuset, annars mot mörkret.
+  const vax = fas < 0.5, skara = fas < 0.25 || fas > 0.75, rx = Math.abs(Math.cos(2 * Math.PI * fas)) * 9;
+  const yttre = vax ? 1 : 0, inre = vax ? (skara ? 0 : 1) : (skara ? 1 : 0);
+  return `<svg viewBox="0 0 20 20" width="${storlek}" height="${storlek}" aria-hidden="true" style="flex:none;vertical-align:-3px"><circle cx="10" cy="10" r="9" fill="var(--linje)"/>
+    <path d="M10 1 A9 9 0 0 ${yttre} 10 19 A${rx.toFixed(2)} 9 0 0 ${inre} 10 1Z" fill="#F1E4B3"/></svg>`;
+}
+function manljusHtml(huvud, p, i0) {
+  const H = huvud.hourly, tider = huvud.daily.time;
+  const kvallar = Array.from({ length: 9 }, (_, k) => i0 + k).filter(i => i < tider.length).map((i, k) => {
+    const iso = tider[i];
+    const timmar = [];
+    for (let h = 16; h <= 23; h++) {
+      const t = `${iso}T${String(h).padStart(2, "0")}:00`, j = H.time.indexOf(t);
+      if (j < 0) continue;
+      const ms = svMs(t);
+      if (k === 0 && ms < Date.now() - 3600e3) continue; // ikväll: bara timmar som är kvar
+      timmar.push({ h, hojd: manHojd(ms, p.latitude, p.longitude), moln: H.cloud_cover?.[j] });
+    }
+    const bel = manBelysning(svMs(`${iso}T20:00`));
+    const bra = timmar.filter(x => x.hojd >= 10 && arTal(x.moln) && x.moln <= 40);
+    const uppe = timmar.filter(x => x.hojd >= 10);
+    return { i, k, iso, bel, bra, uppe, moln: medel(uppe.map(x => x.moln)) };
+  });
+  const ljusa = kvallar.filter(x => x.bel.andel >= 0.6 && x.bra.length >= 2);
+  const bast = ljusa.reduce((a, b) => (!a || b.bel.andel * b.bra.length > a.bel.andel * a.bra.length ? b : a), null);
+  const namn = x => x.k === 0 ? "Ikväll" : x.k === 1 ? "Imorgon" : etikett(x.iso);
+  const spann = x => `${String(x.bra[0].h).padStart(2, "0")}–${String(x.bra.at(-1).h + 1).padStart(2, "0")}`;
+  const rad = x => {
+    const pr = Math.round(x.bel.andel * 100);
+    const status = x.bel.andel < 0.3 ? ["Mörk måne", "var(--dim)"]
+      : !x.uppe.length ? ["Månen syns inte på kvällen", "var(--dim)"]
+      : x.bra.length >= 2 && x.bel.andel >= 0.6 ? [`Månljust ${spann(x)}`, "var(--gran)"]
+      : arTal(x.moln) && x.moln > 40 ? ["Molnigt", "var(--dim)"] : ["Lite månljus", "var(--boj)"];
+    return `<div style="display:grid;grid-template-columns:62px 18px 50px minmax(0,1fr);gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--linje)">
+      <div style="font-weight:600;font-size:15px">${esc(namn(x))}</div>${manSvg(x.bel.fas)}<div class="num liten" style="white-space:nowrap">${pr} %</div>
+      <div style="font-size:14px;color:${status[1]};font-weight:600">${esc(status[0])}</div></div>`;
+  };
+  return `<div class="kort">
+    <div class="kortrubrik">${manSvg(manBelysning(Date.now()).fas)} Månljus på kvällen</div>
+    <p style="margin:6px 0 0;font-size:15px">${bast
+      ? `Bästa kvällen: <b>${esc(namn(bast).toLowerCase())}</b>, ${Math.round(bast.bel.andel * 100)} % upplyst måne och klart kl. ${spann(bast)}. Med snö på marken blir det ljust nog i skogen.`
+      : "Ingen riktigt månljus och klar kväll de närmaste dagarna."}</p>
+    <div style="margin-top:8px">${kvallar.map(rad).join("")}</div>
+    ${kalla("Månen räknad för platsen, molnen från vädermodellen. Månljust betyder minst 60 % upplyst måne, minst 10° över horisonten och högst 40 % moln i minst två timmar mellan 16 och 24. Fullmåne gör norrskenet svårare att se.")}
+  </div>`;
+}
+
 // ---------- Framöver ----------
 function framoverHtml(huvud, i0) {
   const d = huvud.daily, tider = d.time;
@@ -2936,6 +3043,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
   const vinterRef = arIdag ? nuTimme : huvud.hourly.time.indexOf(`${forsta}T10:00`);
   if (VINTER.includes(aktivitet)) {
     h += lossnoHtml(lossnoIndex(huvud, vinterRef), arIdag, forsta, snoObs);
+    if (aktivitet === "Snöskoter") h += fartvindHtml(huvud, arIdag, forsta);
     h += lavinHtml(huvud, vinterRef);
   }
 
@@ -3027,6 +3135,9 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
       h += `<div class="kort"><div class="kortrubrik">${ikon("vag")} Vatten</div><p style="margin:8px 0 0">Hittade ingen havsdata nära platsen. Ligger den vid en sjö finns ingen våg- eller vattenprognos.</p></div>`;
     }
   }
+
+  // Månljus på kvällen: vinterhalvåret, när kvällarna är mörka
+  if (morker) h += manljusHtml(huvud, p, i0);
 
   // Norrsken
   if (morker && !VINTER.includes(aktivitet)) {
@@ -3256,6 +3367,10 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.13", datum: "2026-12-17", andringar: [
+    "Nytt kort för snöskoter: Fartvind. Visar hur kallt det känns mot ansiktet vid 30, 50, 70 och 90 km/h med vinden emot, och när bar hud riskerar köldskador. Räknat med samma formel som SMHI använder.",
+    "Nytt kort på vinterhalvåret: Månljus på kvällen. Visar för 9 kvällar hur stor del av månen som är upplyst, om den står högt nog och om det är klart, och vilken kväll som är bäst för en månljus tur.",
+  ] },
   { nr: "2.12", datum: "2026-12-17", andringar: [
     "Snön räknas efter temperaturen. Förut räknade appen alltid 0,7 cm snö per mm vatten, vilket bara stämmer för blöt snö kring nollan. Nu blir det ca 1 cm per mm vid -5° och upp till 1,2 cm per mm i sträng kyla, eftersom torr snö i kyla är luftigare.",
     "Det gäller överallt: snöfallet i Framöver, snöindexet, snötypen, snökartan och nederbörden kvart för kvart. Dygnets snö är summan av timmarna.",
