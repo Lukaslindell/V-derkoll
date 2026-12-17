@@ -1252,6 +1252,14 @@ async function hamtaPrognos({ tvinga = false } = {}) {
   const knapp = $("hamta"), res = $("resultat");
   const namn = $("plats").value.trim();
   if (!namn) return;
+  // Hemlig knapp för motorvärmaren: skriv "motorvärmare" i platsrutan. Slås bara på i den här telefonen.
+  if (namn.toLowerCase() === "motorvärmare" || namn.toLowerCase() === "motorvarmare") {
+    lagra.set("vk-mv", { pa: true, tid: mvInst()?.tid || "07:00" });
+    $("plats").value = nu?.p?.name || lasPlatser("vk-platser")[0]?.namn || "Köpmanholmen";
+    visaToast("Motorvärmaren är påslagen i den här telefonen.");
+    if (nu) visa(); else hamtaPrognos();
+    return;
+  }
   const id = ++sokNr;
   knappKlar();
   let p;
@@ -2685,6 +2693,48 @@ function traffHtml(T, W) {
 
 // Vilken sorts snö det troligen är, räknat på vädret timme för timme de senaste 3 dygnen fram till den valda tiden.
 // Ordningen spelar roll: det som påverkar snön mest just nu vinner.
+// ---------- Motorvärmare (bara i Lukas telefon) ----------
+// Funktionen är avstängd från början och slås bara på i en telefon som öppnar appen med #motorvarmare i länken.
+// Inställningen sparas bara i den telefonen. Den följer inte med i säkerhetskopian, i delade platser eller i delad prognos.
+// Tider enligt "Använd motorvärmaren rätt" (Energimyndigheten m.fl.):
+// -15° eller kallare ca 1,5 h, -15 till 0° ca 1 h, 0 till +10° ca 20 min, +10° eller varmare behövs den inte.
+const mvInst = () => { const x = lagra.get("vk-mv", null); return x && x.pa === true ? { pa: true, tid: /^\d\d:\d\d$/.test(x.tid) ? x.tid : "07:00" } : null; };
+function mvMinuter(t) { if (!arTal(t)) return null; return t >= 10 ? 0 : t >= 0 ? 20 : t > -15 ? 60 : 90; }
+function motorvarmareHtml(huvud, p) {
+  const inst = mvInst();
+  if (!inst) return "";
+  const H = huvud.hourly, idag = datumStr(new Date());
+  const nuTxt = svText(Date.now());
+  // Nästa avfärd: idag om tiden inte har passerat, annars imorgon
+  const dagIdx = huvud.daily.time.indexOf(idag);
+  const iso = `${idag}T${inst.tid}` > nuTxt ? idag : huvud.daily.time[dagIdx + 1];
+  if (!iso) return "";
+  // Temperaturen vid avfärd, mellan timvärdena
+  const [hh, mm] = inst.tid.split(":").map(Number);
+  const j = H.time.indexOf(`${iso}T${String(hh).padStart(2, "0")}:00`);
+  const t0 = H.temperature_2m?.[j], t1 = H.temperature_2m?.[j + 1];
+  const t = arTal(t0) ? (arTal(t1) ? t0 + (t1 - t0) * mm / 60 : t0) : null;
+  const min = mvMinuter(t);
+  const start = min ? new Date(Date.UTC(2000, 0, 1, hh, mm) - min * 60e3) : null;
+  const startTxt = start ? `${String(start.getUTCHours()).padStart(2, "0")}:${String(start.getUTCMinutes()).padStart(2, "0")}` : "";
+  const dagTxt = iso === idag ? "idag" : "imorgon";
+  const langd = min === 90 ? "1,5 timme" : min === 60 ? "1 timme" : min === 20 ? "20 minuter" : "";
+  return `<div class="kort" id="mv-kort">
+    <div class="kortrubrik">${ikon("termo")} Motorvärmaren</div>
+    ${!arTal(t) ? `<p style="margin:8px 0 0">Temperaturen ${dagTxt} kl. ${inst.tid} finns inte i prognosen.</p>`
+      : min === 0 ? `<div class="kond" style="font-size:26px;font-weight:700;margin-top:6px">Behövs inte</div>
+        <p style="margin:4px 0 0;font-size:15px">Det blir ca ${grad(Math.round(t))} ${dagTxt} kl. ${inst.tid}. Över +10° gör motorvärmaren ingen nytta.</p>`
+      : `<div class="kond num" style="font-size:34px;font-weight:700;margin-top:6px">Slå på kl. ${startTxt}</div>
+        <p style="margin:4px 0 0;font-size:15px">${langd} före avfärd ${dagTxt} kl. ${inst.tid}, då det blir ca ${grad(Math.round(t))}${platsText(p) ? ` i ${esc(p.name)}` : ""}.</p>`}
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px">
+      <label for="mv-tid" style="font-size:15px">Jag åker kl.</label>
+      <input id="mv-tid" type="time" value="${inst.tid}" style="width:auto;min-width:120px" data-mv-tid>
+      <button class="lnk" data-mv-av>Stäng av motorvärmaren</button>
+    </div>
+    ${kalla("Tider enligt Energimyndighetens råd: -15° eller kallare ca 1,5 h, -15 till 0° ca 1 h, 0 till +10° ca 20 min. Den här rutan finns bara i din telefon.")}
+  </div>`;
+}
+
 // ---------- Fartvind på skotern ----------
 // Vindens kyleffekt enligt Osczevski och Bluestein (2005), samma formel som SMHI använder. Hastighet i km/h.
 // På skotern är vinden mot ansiktet farten plus motvinden. Formeln gäller upp till ca 126 km/h (35 m/s).
@@ -2995,7 +3045,7 @@ function rendera({ p, huvud, modeller, hav, kp, kvart, isData, snoObs, vatten, m
   const sol = solTider(p.latitude, p.longitude, forsta);
   const flera = urval.length > 1;
   const periodText = flera ? `${heltDatum(tider[urval[0]])} – ${heltDatum(tider[urval[urval.length - 1]])}` : heltDatum(forsta);
-  let h = "";
+  let h = motorvarmareHtml(huvud, p); // bara i telefonen där den är påslagen
 
   // Översikt
   h += `<div class="sektion">
@@ -3367,6 +3417,9 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.14", datum: "2026-12-17", andringar: [
+    "Små rättningar och förbättringar.",
+  ] },
   { nr: "2.13", datum: "2026-12-17", andringar: [
     "Nytt kort för snöskoter: Fartvind. Visar hur kallt det känns mot ansiktet vid 30, 50, 70 och 90 km/h med vinden emot, och när bar hud riskerar köldskador. Räknat med samma formel som SMHI använder.",
     "Nytt kort på vinterhalvåret: Månljus på kvällen. Visar för 9 kvällar hur stor del av månen som är upplyst, om den står högt nog och om det är klart, och vilken kväll som är bäst för en månljus tur.",
@@ -3585,6 +3638,21 @@ $("uppdaterad-stang").onclick = () => { $("uppdaterad").hidden = true; lagra.set
 aktivitet = lagra.get("vk-akt", aktivitet);
 if (!AKTIVITETER.includes(aktivitet)) aktivitet = BARA;
 const forstaSparad = lasPlatser("vk-platser")[0];
+// Motorvärmaren slås på i den här telefonen med #motorvarmare i länken, och länken städas bort direkt
+if (location.hash === "#motorvarmare") {
+  lagra.set("vk-mv", { pa: true, tid: mvInst()?.tid || "07:00" });
+  history.replaceState(null, "", location.pathname + location.search);
+}
+$("resultat").addEventListener("change", e => {
+  if (!e.target.matches("[data-mv-tid]")) return;
+  if (/^\d\d:\d\d$/.test(e.target.value)) { lagra.set("vk-mv", { pa: true, tid: e.target.value }); e.target.blur(); visa(); }
+});
+$("resultat").addEventListener("click", e => {
+  if (!e.target.closest("[data-mv-av]")) return;
+  lagra.set("vk-mv", { pa: false });
+  visa(); visaToast("Motorvärmaren är avstängd. Öppna appen med #motorvarmare för att slå på den igen.");
+});
+
 if (forstaSparad) $("plats").value = forstaSparad.namn;
 ritaVal(); sparPlatser.rita(); sparHamnar.rita();
 hamtaPrognos(); // visar sparad prognos direkt och uppdaterar i bakgrunden

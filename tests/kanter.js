@@ -517,11 +517,47 @@ async function fartvindOchMane() {
   await s2.ctx.close();
 }
 
+async function motorvarmare() {
+  // Rutan finns inte från början, och inte i någon annans telefon. Slås på med "motorvärmare" i platsrutan
+  // eller #motorvarmare i länken. Kl 06:00 svensk tid och avfärd 07:00 vid ca -10° ger "Slå på kl. 06:00" (1 timme).
+  const tid = sv("2026-12-17T04:00:00Z");
+  const { ctx, p, fel } = await sida({ tid, forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  krav(await p.locator("#mv-kort").count() === 0, "motorvärmarrutan syns utan att den är påslagen");
+  await p.fill("#plats", "motorvärmare"); await p.press("#plats", "Enter"); await p.waitForTimeout(600);
+  krav(await p.locator("#mv-kort").count() === 1, "motorvärmarrutan kom inte fram med \"motorvärmare\" i platsrutan");
+  krav((await p.inputValue("#plats")) === "Köpmanholmen", "platsrutan återställdes inte efter motorvärmare");
+  const r = await p.evaluate(() => { const H = nu.huvud.hourly, i = H.time.indexOf(datumStr(new Date()) + "T07:00"); return { t: H.temperature_2m[i], txt: document.getElementById("mv-kort").innerText }; });
+  const vantat = r.t >= 10 ? "Behövs inte" : r.t >= 0 ? "06:40" : r.t > -15 ? "06:00" : "05:30";
+  krav(r.txt.includes(vantat), `motorvärmaren vid ${r.t.toFixed(1)}° visar fel tid: ${r.txt.split("\n").slice(1, 3).join(" ")}`);
+  // Ändrad avfärdstid sparas
+  await p.fill("#mv-tid", "08:30"); await p.dispatchEvent("#mv-tid", "change"); await p.waitForTimeout(300);
+  krav((await p.evaluate(() => JSON.parse(localStorage.getItem("vk-mv")).tid)) === "08:30", "avfärdstiden sparades inte");
+  // Följer inte med när man delar prognosen eller i säkerhetskopian
+  await p.click("[data-dela]"); const delat = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+  krav(!/otorvärm/.test(delat), "motorvärmaren följde med i den delade prognosen");
+  await p.click("#flik-karta"); await p.waitForTimeout(800); await p.locator("summary", { hasText: "Säkerhetskopiera" }).click();
+  await p.click("[data-backup-kopiera]"); await p.waitForTimeout(300);
+  const kopia = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+  krav(kopia.includes("Väderkoll"), "säkerhetskopian gick inte att kopiera i testet");
+  krav(!/vk-mv|otorvärm/.test(kopia), "motorvärmaren följde med i säkerhetskopian");
+  await p.click("#flik-vader");
+  await p.click("[data-mv-av]"); await p.waitForTimeout(300);
+  krav(await p.locator("#mv-kort").count() === 0, "motorvärmaren gick inte att stänga av");
+  if (fel.length) problem.push("motorvärmare: JS-fel " + fel.join(" | "));
+  await ctx.close();
+  // Länken med #motorvarmare slår på den, och en vanlig länk gör det inte i en annan telefon
+  const s2 = await sida({ tid, forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+  await s2.p.goto(BAS + "#motorvarmare"); await klar(s2.p);
+  krav(await s2.p.locator("#mv-kort").count() === 1 && !(await s2.p.evaluate(() => location.hash)), "#motorvarmare i länken slog inte på rutan eller låg kvar i länken");
+  await s2.ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg], ["framöver", framover], ["snöomräkning", snoOmrakning], ["fartvind och måne", fartvindOchMane]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg], ["framöver", framover], ["snöomräkning", snoOmrakning], ["fartvind och måne", fartvindOchMane], ["motorvärmare", motorvarmare]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }
