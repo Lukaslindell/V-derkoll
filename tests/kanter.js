@@ -470,11 +470,29 @@ async function framover() {
   await ctx.close();
 }
 
+async function snoOmrakning() {
+  // 1 mm vatten: ca 0,7 cm blöt snö vid plusgrader, ca 1 cm vid -5°, högst 1,2 cm i sträng kyla.
+  // Dygnets snö ska vara summan av timmarna, och sparad data får inte räknas om två gånger.
+  const { ctx, p, fel } = await sida({ forinstall: s => localStorage.setItem("vk-platser", JSON.stringify(s)), arg: SPARAD });
+  await p.goto(BAS); await klar(p);
+  const r = await p.evaluate(() => {
+    const H = nu.huvud.hourly, d = nu.huvud.daily, i = d.time.indexOf(datumStr(new Date())) + 1, iso = d.time[i];
+    const timSum = H.time.reduce((a, t, j) => (t.startsWith(iso) ? a + (H.snowfall[j] || 0) : a), 0);
+    const igen = fyllData(JSON.parse(JSON.stringify(nu.huvud)));
+    return { plus: snoCm(0.7, 1), minus5: snoCm(0.7, -5), kallt: snoCm(0.7, -25), dag: d.snowfall_sum[i], timSum, igen: igen.daily.snowfall_sum[i] };
+  });
+  krav(Math.abs(r.plus - 0.7) < 0.01 && Math.abs(r.minus5 - 1.0) < 0.01 && Math.abs(r.kallt - 1.2) < 0.01, `snöomräkningen ger fel (${JSON.stringify(r)})`);
+  krav(Math.abs(r.dag - r.timSum) < 0.06, `dygnets snö (${r.dag}) är inte summan av timmarna (${r.timSum})`);
+  krav(r.igen === r.dag, `sparad prognos räknas om två gånger (${r.igen} mot ${r.dag})`);
+  if (fel.length) problem.push("snöomräkning: JS-fel " + fel.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   b = await chromium.launch();
   for (const [namn, fn] of [["trasig sparad data", trasigData], ["konstiga namn", konstigaNamn], ["smal skärm", smalSkarm], ["tider på dygnet", tiderPaDygnet],
     ["annan tidszon", annanTidszon], ["årstider", arstider], ["helgen", helgen], ["knappen", knappenFastnarInte], ["gammal prognos", gammalPrognos],
-    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg], ["framöver", framover]]) {
+    ["säkerhetskopia och turlogg", sakerhetskopia], ["kontrast och tryckytor", kontrastOchTryckytor], ["vald plats och skrivande", valdPlatsOchSkrivande], ["snödjupskoder", snodjupKoder], ["snödjup manuell station", snodjupManuell], ["lössnö i betyget", lossnoIBetyget], ["samma svar överallt", sammaSvar], ["vatten efter årstid", vattenEfterArstid], ["rimliga betyg", rimligaBetyg], ["framöver", framover], ["snöomräkning", snoOmrakning]]) {
     if (process.env.VK_TEST && !namn.includes(process.env.VK_TEST)) continue;
     try { await fn(); } catch (e) { problem.push(`${namn}: testet kraschade: ${e.message.split("\n")[0]}`); }
   }

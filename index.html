@@ -686,13 +686,28 @@ const DAG_VAR = "temperature_2m_max,temperature_2m_min,apparent_temperature_max,
 // Provar först med allt, sedan med färre värden om tjänsten inte godkänner någon parameter
 const TIM_VAR = "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,snowfall,precipitation";
 
+// ---------- Snö i centimeter ----------
+// Open-Meteo räknar om vatten till snö med ett fast tal, 0,7 cm snö per mm vatten (7:1). Det stämmer för blöt
+// snö kring nollan, men torr snö i kyla är mycket luftigare (tumregeln är ca 10 cm snö per cm vatten).
+// Här räknas snön om efter temperaturen: 7:1 vid plusgrader, ca 10:1 vid -5° och högst 12:1 vid -10° och kallare.
+// Taket 12 är försiktigt, eftersom temperaturen vid marken ofta är kallare än i molnen där snön bildas.
+const snoKvot = t => !arTal(t) ? 10 : t >= 0 ? 7 : Math.min(12, 8 + -t * 0.4);
+const snoCm = (cmOM, t) => arTal(cmOM) ? (cmOM / 0.7) * snoKvot(t) / 10 : cmOM;
+// Räknar om snön i en tidsserie med timvärden (eller kvartsvärden) en gång
+function raknaOmSno(serie) {
+  if (!serie || serie._snoKvot || !Array.isArray(serie.snowfall)) return serie;
+  serie.snowfall = serie.snowfall.map((v, i) => snoCm(v, serie.temperature_2m?.[i]));
+  serie._snoKvot = true;
+  return serie;
+}
+
 // Nederbörd i 15-minuterssteg för de närmaste 6 timmarna
 async function hamtaKvart(lat, lon) {
   const bas = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FStockholm&forecast_minutely_15=26&past_minutely_15=1`;
   for (const v of ["precipitation,snowfall,temperature_2m", "precipitation,temperature_2m"]) {
     try {
       const d = await hamtaJson(bas + "&minutely_15=" + v, 8000);
-      if (d.minutely_15?.time?.length) return d.minutely_15;
+      if (d.minutely_15?.time?.length) return raknaOmSno(d.minutely_15);
     } catch (e) { if (e.name === "AbortError" || e instanceof TypeError) return null; }
   }
   return null;
@@ -705,6 +720,19 @@ function fyllData(d) {
   if (!d.hourly || !Array.isArray(d.hourly.time)) d.hourly = { time: [] };
   for (const k of TIM_ALLA) if (!Array.isArray(d.hourly[k])) d.hourly[k] = d.hourly.time.map(() => null);
   for (const k of DAG_ALLA) if (!Array.isArray(d.daily[k])) d.daily[k] = d.daily.time.map(() => null);
+  // Snön räknas om efter temperaturen, timme för timme. Dygnets snö blir summan av timmarna,
+  // eller dygnets värde omräknat med dygnets medeltemperatur om timmarna inte finns för hela dygnet.
+  if (!d._snoKvot) {
+    raknaOmSno(d.hourly);
+    const H = d.hourly;
+    d.daily.snowfall_sum = d.daily.time.map((iso, i) => {
+      const v = H.time.map((t, j) => t.startsWith(iso) ? H.snowfall[j] : undefined).filter(x => x !== undefined);
+      if (v.length === 24 && v.every(arTal)) return Math.round(summa(v) * 10) / 10;
+      const tm = medel([d.daily.temperature_2m_max[i], d.daily.temperature_2m_min[i]].filter(arTal));
+      return snoCm(d.daily.snowfall_sum[i], tm);
+    });
+    d._snoKvot = true;
+  }
   return d;
 }
 async function hamtaHuvud(lat, lon) {
@@ -2279,7 +2307,8 @@ async function hamtaSnoNat(p, dagar) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(x => x[0].toFixed(3)).join(",")}&longitude=${pts.map(x => x[1].toFixed(3)).join(",")}`
     + `&timezone=Europe%2FStockholm&wind_speed_unit=ms&past_days=3&forecast_days=${dagar}&hourly=snowfall,temperature_2m,wind_speed_10m,snow_depth`;
   const d = await medForsok(() => hamtaJson(url, 20000));
-  return { pts, lista: Array.isArray(d) ? d : [d], tid: Date.now() };
+  const lista = (Array.isArray(d) ? d : [d]).map(x => { if (x?.hourly) raknaOmSno(x.hourly); return x; });
+  return { pts, lista, tid: Date.now() };
 }
 
 const tokenFarg = namn => getComputedStyle(document.documentElement).getPropertyValue(namn).trim();
@@ -2725,7 +2754,7 @@ function framoverHtml(huvud, i0) {
       </div>
       <div class="fram-temp">${grad(r.tmax)}<span>${grad(r.tmin)}</span><span style="white-space:nowrap">${tal(r.vind, " m/s")}</span></div>
     </div>`).join("")}</div>
-    ${kalla("Vädermodell (Open-Meteo). Snö i cm, regn i mm och soltimmar för hela dagen. Längre fram är prognosen osäkrare.")}
+    ${kalla("Vädermodell (Open-Meteo). Snö i cm, räknad efter temperaturen: luftig snö i kyla, tung snö kring nollan. Regn i mm och soltimmar för hela dagen. Längre fram är prognosen osäkrare.")}
   </div>`;
 }
 
@@ -3227,6 +3256,10 @@ $("hamnstjarna").onclick = async () => {
 // ---------- Versioner ----------
 // Lägg till en ny rad överst här vid varje ändring av appen.
 const VERSIONER = [
+  { nr: "2.12", datum: "2026-12-17", andringar: [
+    "Snön räknas efter temperaturen. Förut räknade appen alltid 0,7 cm snö per mm vatten, vilket bara stämmer för blöt snö kring nollan. Nu blir det ca 1 cm per mm vid -5° och upp till 1,2 cm per mm i sträng kyla, eftersom torr snö i kyla är luftigare.",
+    "Det gäller överallt: snöfallet i Framöver, snöindexet, snötypen, snökartan och nederbörden kvart för kvart. Dygnets snö är summan av timmarna.",
+  ] },
   { nr: "2.11", datum: "2026-12-16", andringar: [
     "Nytt kort: Framöver. De kommande 9 dagarna med snöfall i cm, regn i mm och soltimmar som staplar för varje dag, plus högsta och lägsta temperatur och vind.",
     "Överst en sammanfattning i ord: när det snöar och hur mycket, när det regnar, plusgrader, blåsiga dagar, vilken dag det blir mest sol, kallaste och varmaste dagen, och hur snödjupet ändras.",

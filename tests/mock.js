@@ -19,7 +19,8 @@ exports.huvud = () => {
         apparent_temperature: tt.map(x => x - 5), weather_code: ht.map(t => (alder(t) > 12 && alder(t) < 36 ? 73 : 2)),
         wind_direction_10m: ht.map(t => (+t.slice(11, 13) < 22 ? 225 : 10)),
         wind_speed_10m: ht.map(t => { const h = +t.slice(11, 13); return h < 12 ? 3 : h < 16 ? 9 : 5; }), wind_gusts_10m: ht.map(t => { const h = +t.slice(11, 13); return h < 12 ? 6 : h < 16 ? 15 : 9; }),
-        snowfall: ht.map(t => (!globalThis.MOCK_TO && alder(t) > 12 && alder(t) < 36 ? 0.8 : 0)), precipitation: ht.map(t => (!globalThis.MOCK_TO && alder(t) > 12 && alder(t) < 36 ? 0.6 : 0)) };
+        // Snöfall: ett dygn bakåt som förut, och framåt lite snö på morgnarna varje dag (som i dygnsvärdena)
+        snowfall: ht.map(t => (globalThis.MOCK_TO ? 0 : alder(t) > 12 && alder(t) < 36 ? 0.8 : alder(t) < -24 && +t.slice(11, 13) >= 3 && +t.slice(11, 13) < 8 ? 0.4 : 0)), precipitation: ht.map(t => (!globalThis.MOCK_TO && alder(t) > 12 && alder(t) < 36 ? 0.6 : 0)) };
     })(),
     daily: { time: ds, temperature_2m_max: f(-4), temperature_2m_min: f(-12), apparent_temperature_max: f(-8), apparent_temperature_min: f(-17),
       precipitation_sum: f(0.5), wind_speed_10m_max: f(4), wind_gusts_10m_max: f(9), wind_direction_10m_dominant: f(200), weather_code: f(71),
